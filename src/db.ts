@@ -1,0 +1,69 @@
+import { openDB, type DBSchema } from 'idb'
+import type { ImageRecord, Project } from './types'
+
+interface WildSiftDB extends DBSchema {
+  projects: {
+    key: string
+    value: Project
+    indexes: { 'by-created': string }
+  }
+  images: {
+    key: string
+    value: ImageRecord
+    indexes: { 'by-project': string }
+  }
+}
+
+const database = openDB<WildSiftDB>('wild-sift-local', 1, {
+  upgrade(db) {
+    const projects = db.createObjectStore('projects', { keyPath: 'id' })
+    projects.createIndex('by-created', 'createdAt')
+    const images = db.createObjectStore('images', { keyPath: 'id' })
+    images.createIndex('by-project', 'projectId')
+  },
+})
+
+function serializable<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+export async function listProjects(): Promise<Project[]> {
+  const projects = await (await database).getAll('projects')
+  return projects.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function saveProject(project: Project): Promise<void> {
+  await (await database).put('projects', serializable(project))
+}
+
+export async function saveImages(records: ImageRecord[]): Promise<void> {
+  const db = await database
+  const tx = db.transaction('images', 'readwrite')
+  await Promise.all([...records.map((record) => tx.store.put(serializable(record))), tx.done])
+}
+
+export async function listImages(projectId: string): Promise<ImageRecord[]> {
+  const images = await (await database).getAllFromIndex('images', 'by-project', projectId)
+  return images.sort((a, b) => (a.captureTime || a.importedAt).localeCompare(b.captureTime || b.importedAt) || a.fileName.localeCompare(b.fileName))
+}
+
+export async function deleteProject(projectId: string): Promise<void> {
+  const db = await database
+  const tx = db.transaction(['projects', 'images'], 'readwrite')
+  const records = await tx.objectStore('images').index('by-project').getAllKeys(projectId)
+  await Promise.all([
+    ...records.map((key) => tx.objectStore('images').delete(key)),
+    tx.objectStore('projects').delete(projectId),
+    tx.done,
+  ])
+}
+
+export async function importProject(project: Project, records: ImageRecord[]): Promise<void> {
+  const db = await database
+  const tx = db.transaction(['projects', 'images'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('projects').put(project),
+    ...records.map((record) => tx.objectStore('images').put(record)),
+    tx.done,
+  ])
+}

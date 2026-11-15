@@ -1,0 +1,58 @@
+export type DetectionCategory = 'animal' | 'person' | 'vehicle'
+export type AnnotationCategory = DetectionCategory | 'false-trigger'
+
+export interface Detection {
+  bbox: [number, number, number, number]
+  category: DetectionCategory
+  confidence: number
+}
+
+export interface Annotation {
+  verified: boolean
+  isFalseTrigger: boolean
+  category: AnnotationCategory
+  taxonName?: string
+  scientificName?: string
+  count?: number
+  individualId?: string
+  notes?: string
+  annotatedBy: string
+  annotatedAt: string
+}
+
+export interface Site {
+  siteId: string
+  siteName: string
+  lon: number
+  lat: number
+  habitat?: string
+  deploymentStart?: string
+  deploymentEnd?: string
+}
+
+export interface Project {
+  id: string
+  name: string
+  lead: string
+  year: number
+  region: string
+  notes: string
+  createdAt: string
+  sites: Site[]
+  timezoneOffset?: string
+  samplingDesign?: 'simpleRandom' | 'systematicRandom' | 'clusteredRandom' | 'experimental' | 'targeted' | 'opportunistic'
+}
+
+export interface ImageRecord {
+  id: string
+  projectId: string
+  fileName: string
+  filePath: string
+  captureTime?: string
+  cameraId?: string
+  siteId?: string
+  detections: Detection[]
+  annotation: Annotation | null
+  status: 'unprocessed' | 'detected' | 'reviewed'
+  importedAt: string
+}
