@@ -27,33 +27,28 @@ npm run preview
 1. 新建调查项目，可从 CSV 导入位点清单。
 2. 选择 JPG/JPEG 文件或文件夹。使用文件夹选择器时，建议在离开页面前导出项目备份；重新打开时可再次选择文件以恢复预览。
 3. 在影像审核区检查解析的文件名、相机编号和拍摄时间，填写判定、物种和位点。
-4. 可连接本机 MegaDetector 适配器进行检测。未配置适配器时服务会明确报错，不会返回伪造检测结果。
+4. 可启动本机 MegaDetector 推理服务进行检测。未配置适配器时服务会明确报错，不会返回伪造检测结果。
 5. 检查质控提示，导出 Camtrap DP、DwC-A、Excel 台账或项目备份。仅已人工复核的记录进入标准数据包；原始影像不会被导出。
 
 快捷键：`Space` 保存并下一张，`D` 标记假触发并下一张，`A/P/V` 选择动物/人员/车辆，`←/→` 切换影像，`S` 保存。
 
 ## 本地推理服务
 
-推理服务只绑定本地接口，上传的单张 JPEG 只在请求期间内存中处理，不写入文件。需要配置一个 MegaDetector 适配器，模块应提供 `detect(image_bytes)` 函数，并返回归一化检测框列表：
+推理服务只绑定本地接口，上传的单张 JPEG 只在请求期间内存中处理，不写入文件。项目提供基于 PyTorch-Wildlife 的 MegaDetector V6 MIT 紧凑模型适配器；它检测动物、人员和车辆，不识别物种。首次启动会从模型发布方下载约 119 MB 的模型权重和配置，校验 SHA-256 后缓存到 `backend/models/`，之后推理在本机运行。默认使用 CUDA（如果 PyTorch 检测到可用的 GPU），否则使用 CPU。
 
-```python
-[
-    {"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "confidence": 0.93}
-]
+Windows PowerShell 安装及启动（在项目根目录执行，需要 Python 3.12；Python 3.14 与当前检测依赖不兼容）：
+
+```powershell
+py -3.12 -m venv .venv-detector
+.\.venv-detector\Scripts\python.exe -m pip install -r backend\requirements-detector.txt
+.\backend\start-detector.ps1
 ```
 
-安装及启动：
+在另一个终端启动前端（`npm run dev`），访问 `http://127.0.0.1:5173`，在审核区连接默认推理服务 `http://127.0.0.1:8000`。打开 `http://127.0.0.1:8000/api/health` 可检查服务是否就绪。CPU 推理通常较慢；安装 CUDA 版本 PyTorch 请参考 PyTorch 官方安装说明。PyTorch-Wildlife 1.3.1 已停止维护；部分依赖（如 Ultralytics）采用 AGPL-3.0，分发前请核查模型与依赖的许可证。若启动时网络不可用或模型下载失败，服务会报错，不会返回伪造结果。
 
-```sh
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-pip install -r backend/requirements.txt
-$env:MEGADETECTOR_ADAPTER = "your_adapter:detect"
-uvicorn backend.app:app --host 127.0.0.1 --port 8000
-```
+如果 8000 端口被占用，可改用 `.\backend\start-detector.ps1 -Port 8001`，并将审核区的推理服务地址改为 `http://127.0.0.1:8001`。
 
-适配器和 MegaDetector 模型由使用者按其模型许可及运行环境自行安装；无 GPU 时可使用 CPU 推理，但通常较慢。未配置 `MEGADETECTOR_ADAPTER` 时，`/api/health` 会显示未就绪，`/api/detect` 返回明确错误。
+也可使用自定义适配器：设置 `MEGADETECTOR_ADAPTER=module:function` 后启动 `uvicorn backend.app:app --host 127.0.0.1 --port 8000`。函数接收 `image_bytes`，返回形如 `[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "confidence": 0.93}]` 的归一化检测框列表。未配置适配器时，`/api/health` 显示未就绪，`/api/detect` 返回 503。
 
 ## 数据、导出与隐私
 

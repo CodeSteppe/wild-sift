@@ -1,6 +1,11 @@
 node_modules/
 dist/
 .venv/
+.venv-detector/
+.python-detector/
+/backend/models/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+/test-data/wcs-sample-100/
+/test-data/wcs-sample-100.zip
