@@ -1,7 +1,10 @@
+import asyncio
 import importlib
+import inspect
 import logging
 import os
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, cast
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,34 +12,48 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger("wild_sift.detector")
-ADAPTER_SPEC = os.environ.get("MEGADETECTOR_ADAPTER", "")
+ADAPTER_SPEC = os.environ.get("WILD_SIFT_ADAPTER", "")
 MAX_IMAGE_BYTES = int(os.environ.get("MAX_IMAGE_BYTES", str(25 * 1024 * 1024)))
+AdapterResult = list[dict[str, Any]]
+Adapter = Callable[[bytes], AdapterResult | Awaitable[AdapterResult]]
+
+
+class SpeciesPrediction(BaseModel):
+    label: str
+    confidence: float = Field(ge=0, le=1)
+    scientific_name: str | None = Field(default=None, serialization_alias="scientificName")
+    taxon_rank: str | None = Field(default=None, serialization_alias="taxonRank")
+    source: str
 
 
 class Detection(BaseModel):
     bbox: list[float] = Field(min_length=4, max_length=4)
     category: str
     confidence: float = Field(ge=0, le=1)
+    species_prediction: SpeciesPrediction | None = Field(
+        default=None, serialization_alias="speciesPrediction"
+    )
 
 
 class DetectionResponse(BaseModel):
     detections: list[Detection]
 
 
-def load_adapter():
+def load_adapter() -> tuple[Adapter | None, str]:
     if not ADAPTER_SPEC:
-        return None
+        return None, "not configured"
     module_name, separator, function_name = ADAPTER_SPEC.partition(":")
     if not separator or not module_name or not function_name:
-        raise RuntimeError("MEGADETECTOR_ADAPTER must use 'module:function' format")
+        raise RuntimeError("WILD_SIFT_ADAPTER must use 'module:function' format")
     module = importlib.import_module(module_name)
     adapter = getattr(module, function_name)
     if not callable(adapter):
-        raise RuntimeError("Configured MegaDetector adapter is not callable")
-    return adapter
+        raise RuntimeError("Configured inference adapter is not callable")
+    version = str(getattr(module, "MODEL_VERSION", function_name))
+    return cast(Adapter, adapter), version
 
 
-adapter = load_adapter()
+adapter, model_version = load_adapter()
 
 app = FastAPI(title="Wild Sift local detector", version="0.1.0")
 app.add_middleware(
@@ -54,7 +71,7 @@ app.add_middleware(
 def health() -> dict[str, Any]:
     return {
         "ok": adapter is not None,
-        "model_version": "MegaDetector adapter ready" if adapter else "not configured",
+        "model_version": model_version,
     }
 
 
@@ -63,7 +80,7 @@ async def detect(request: Request) -> DetectionResponse:
     if adapter is None:
         raise HTTPException(
             status_code=503,
-            detail="No MegaDetector adapter is configured. Set MEGADETECTOR_ADAPTER=module:function.",
+            detail="No inference adapter is configured. Set WILD_SIFT_ADAPTER=module:function.",
         )
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() not in {"image/jpeg", "image/pjpeg"}:
         raise HTTPException(status_code=415, detail="Only JPEG images are supported.")
@@ -84,12 +101,12 @@ async def detect(request: Request) -> DetectionResponse:
         raise HTTPException(status_code=400, detail="The uploaded file is not a valid JPEG image.")
 
     try:
-        result = adapter(bytes(body))
-        if hasattr(result, "__await__"):
+        result = await asyncio.to_thread(adapter, bytes(body))
+        if inspect.isawaitable(result):
             result = await result
     except Exception as error:
-        logger.exception("MegaDetector adapter failed")
-        raise HTTPException(status_code=500, detail="Detector adapter failed. Check the local service logs.") from error
+        logger.exception("Inference adapter failed")
+        raise HTTPException(status_code=500, detail="Inference failed. Check the local service logs.") from error
     finally:
         del body
 
@@ -99,9 +116,11 @@ async def detect(request: Request) -> DetectionResponse:
     for item in result:
         detection = Detection.model_validate(item)
         if detection.category not in {"animal", "person", "vehicle"}:
-            raise HTTPException(status_code=500, detail="Detector adapter returned an unsupported category.")
+            raise HTTPException(status_code=500, detail="Inference adapter returned an unsupported category.")
         xmin, ymin, xmax, ymax = detection.bbox
         if not (0 <= xmin <= xmax <= 1 and 0 <= ymin <= ymax <= 1):
-            raise HTTPException(status_code=500, detail="Detector adapter returned an invalid normalized box.")
+            raise HTTPException(status_code=500, detail="Inference adapter returned an invalid normalized box.")
+        if detection.species_prediction and detection.category != "animal":
+            raise HTTPException(status_code=500, detail="Species suggestions are only valid for animal detections.")
         detections.append(detection)
     return DetectionResponse(detections=detections)

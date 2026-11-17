@@ -1,6 +1,6 @@
 # Wild Sift
 
-本地优先的红外相机影像分拣与标注工作台。图片在浏览器中读取；项目、位点、检测框和标注保存在浏览器 IndexedDB，原始图片二进制不进入 IndexedDB，也不会由应用自动上传。
+本地优先的红外相机影像分拣与标注工作台。图片在浏览器中读取；项目、位点、检测框、模型分类建议和人工标注保存在浏览器 IndexedDB，原始图片二进制不进入 IndexedDB，也不会由应用自动上传。
 
 > 请勿在公网演示部署中处理涉密影像。演示项目使用合成元数据，不包含保护区实拍影像。
 
@@ -27,16 +27,28 @@ npm run preview
 1. 新建调查项目，可从 CSV 导入位点清单。
 2. 选择 JPG/JPEG 文件或文件夹。使用文件夹选择器时，建议在离开页面前导出项目备份；重新打开时可再次选择文件以恢复预览。
 3. 在影像审核区检查解析的文件名、相机编号和拍摄时间，填写判定、物种和位点。
-4. 可启动本机 MegaDetector 推理服务进行检测。未配置适配器时服务会明确报错，不会返回伪造检测结果。
+4. 可启动本机 SpeciesNet 服务检测动物、人员和车辆，并为动物提供物种分类建议；建议需要人工核验。
 5. 检查质控提示，导出 Camtrap DP、DwC-A、Excel 台账或项目备份。仅已人工复核的记录进入标准数据包；原始影像不会被导出。
 
 快捷键：`Space` 保存并下一张，`D` 标记假触发并下一张，`A/P/V` 选择动物/人员/车辆，`←/→` 切换影像，`S` 保存。
 
 ## 本地推理服务
 
-推理服务只绑定本地接口，上传的单张 JPEG 只在请求期间内存中处理，不写入文件。项目提供基于 PyTorch-Wildlife 的 MegaDetector V6 MIT 紧凑模型适配器；它检测动物、人员和车辆，不识别物种。首次启动会从模型发布方下载约 119 MB 的模型权重和配置，校验 SHA-256 后缓存到 `backend/models/`，之后推理在本机运行。默认使用 CUDA（如果 PyTorch 检测到可用的 GPU），否则使用 CPU。
+推理服务只绑定本地接口，单张 JPEG 在内存中处理，不写入文件。[SpeciesNet](https://github.com/google/cameratrapai) 使用 MegaDetector 检测动物、人员和车辆，再为动物检测框提供物种分类建议；预测结果会保存为未审核的模型建议，不会自动变成已确认标注。审核界面使用内置离线对照表同时显示中文名和 SpeciesNet 英文名；未收录的名称保留英文，不会自动机翻。默认模型覆盖 2,000 多个物种及更高分类层级，但具体照片可能只能识别到较高分类，结果需要人工核验。
 
-Windows PowerShell 安装及启动（在项目根目录执行，需要 Python 3.12；Python 3.14 与当前检测依赖不兼容）：
+首次启动会从 Kaggle 下载 SpeciesNet 分类器及 MegaDetector 权重，约 490 MB，并缓存到 `backend/models/speciesnet/`；下载完成后，模型推理在本机运行。推理期间原图不会发送到云端。默认使用 CUDA、Apple MPS（可用时），否则使用 CPU；CPU 推理可能较慢。模型、模型代码和依赖的许可证可能不同，分发或商用前请核查各自许可。
+
+macOS / Linux 安装及启动（项目根目录执行，推荐 Python 3.12）：
+
+```sh
+python3.12 -m venv .venv-detector
+.venv-detector/bin/python -m pip install -r backend/requirements-detector.txt
+WILD_SIFT_ADAPTER=backend.speciesnet_adapter:detect \
+KAGGLEHUB_CACHE="$PWD/backend/models/speciesnet" \
+.venv-detector/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Windows PowerShell 安装及启动：
 
 ```powershell
 py -3.12 -m venv .venv-detector
@@ -44,11 +56,11 @@ py -3.12 -m venv .venv-detector
 .\backend\start-detector.ps1
 ```
 
-在另一个终端启动前端（`npm run dev`），访问 `http://127.0.0.1:5173`，在审核区连接默认推理服务 `http://127.0.0.1:8000`。打开 `http://127.0.0.1:8000/api/health` 可检查服务是否就绪。CPU 推理通常较慢；安装 CUDA 版本 PyTorch 请参考 PyTorch 官方安装说明。PyTorch-Wildlife 1.3.1 已停止维护；部分依赖（如 Ultralytics）采用 AGPL-3.0，分发前请核查模型与依赖的许可证。若启动时网络不可用或模型下载失败，服务会报错，不会返回伪造结果。
+在另一个终端启动前端（`npm run dev`），访问 `http://127.0.0.1:5173`，在审核区连接默认推理服务 `http://127.0.0.1:8000`。访问 `http://127.0.0.1:8000/api/health` 可检查模型是否就绪。首次下载模型需要网络；模型缓存后，推理可以离线运行。
 
-如果 8000 端口被占用，可改用 `.\backend\start-detector.ps1 -Port 8001`，并将审核区的推理服务地址改为 `http://127.0.0.1:8001`。
+如果 8000 端口被占用，可在 macOS / Linux 命令中将端口改为 8001，或在 Windows 使用 `.\backend\start-detector.ps1 -Port 8001`，并将审核区的推理服务地址改为 `http://127.0.0.1:8001`。
 
-也可使用自定义适配器：设置 `MEGADETECTOR_ADAPTER=module:function` 后启动 `uvicorn backend.app:app --host 127.0.0.1 --port 8000`。函数接收 `image_bytes`，返回形如 `[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "confidence": 0.93}]` 的归一化检测框列表。未配置适配器时，`/api/health` 显示未就绪，`/api/detect` 返回 503。
+也可使用自定义适配器：设置 `WILD_SIFT_ADAPTER=module:function` 后启动 Uvicorn。函数接收 `image_bytes`，返回归一化检测框列表，格式为 `[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "confidence": 0.93}]`；可选添加 `species_prediction`（`label`、`confidence`，以及可选的 `scientific_name`、`taxon_rank` 和 `source`）。未配置适配器时，`/api/health` 显示未就绪，`/api/detect` 返回 503。
 
 ## 数据、导出与隐私
 

@@ -1,10 +1,19 @@
 export type DetectionCategory = 'animal' | 'person' | 'vehicle'
 export type AnnotationCategory = DetectionCategory | 'false-trigger'
 
+export interface SpeciesPrediction {
+  label: string
+  confidence: number
+  scientificName?: string | null
+  taxonRank?: string | null
+  source: string
+}
+
 export interface Detection {
   bbox: [number, number, number, number]
   category: DetectionCategory
   confidence: number
+  speciesPrediction?: SpeciesPrediction | null
 }
 
 export interface Annotation {

@@ -15,7 +15,7 @@
 野外红外相机回收后，内业流程普遍痛苦：
 
 - 单次带回成千上万照片，绝大多数是空拍、风吹草动、虫影；
-- MegaDetector 能做检测，但只有命令行版本，缺少易用的审核界面；
+- 相机陷阱影像模型虽能检测目标并给出物种分类建议，但缺少易用的审核界面；
 - 不同相机厂商文件名、时间戳、位点编码混乱，元数据清洗成本极高；
 - 标注完成后，缺少一键导出标准数据包能力，需要人工写脚本转成 Camtrap DP / DwC；
 - 商用保护地平台价格高、依赖云上传；开源桌面软件（Camelot）部署复杂，普通护林员很难上手。
@@ -25,7 +25,7 @@
 提供一个轻量 Web 工具，浏览器打开即可使用；用户在本地电脑完成影像导入、AI 预检测、人工审核标注、位点绑定、批量质控、标准导出。
 
 - ✅：本地优先，敏感原始图像不上云
-- ✅：对接 MegaDetector，辅助筛除空拍
+- ✅：对接 SpeciesNet，在本机检测目标并提供物种分类建议
 - ✅：人工标注审核、快捷键操作，提升内业速度
 - ✅：导出合规 Camtrap DP、DwC-A、国内调查台账 Excel
 - ✅：静态前端可独立部署；推理后端可单机本地启动
@@ -47,7 +47,7 @@
         ↓
 自动解析文件名，提取拍摄时间、相机编号（规则可配置）
         ↓
-触发 MegaDetector 推理，生成检测框、置信度、分类（animal / person / vehicle / empty）
+触发 SpeciesNet 推理，生成检测框、目标类别和动物物种分类建议
         ↓
 人工审核流水线：按批次浏览、确认/驳回、标记物种、绑定位点与样线信息
         ↓
@@ -118,7 +118,7 @@
 - 按是否经过 AI 检测分组；
 - 标记：未检测 / 检测完成 / 已审核 / 待审核 / 空拍。
 
-### 3.3 MegaDetector AI 推理模块
+### 3.3 SpeciesNet AI 推理模块
 
 > 
 > MVP：推理不在前端 WASM；独立本地 FastAPI 服务，前端调用 HTTP API。后续迭代再增加 WASM 可选方案。
@@ -131,11 +131,12 @@
 
 #### FR-008：推理结果
 
-MegaDetector 返回：
+SpeciesNet 返回：
 
 - 检测框 `[xmin, ymin, xmax, ymax]`，归一化坐标；
 - 类别：`animal / person / vehicle`；
-- 置信度；
+- 目标检测置信度和动物分类建议（含分类置信度、分类层级）；
+- 分类结果仅作为未审核建议，不能自动视为人工确认的物种记录；
 - 如果无目标，标记为空拍。
 
 前端展示：
@@ -305,16 +306,23 @@ POST /api/detect
     {
       "bbox": [xmin, ymin, xmax, ymax],
       "category": "animal | person | vehicle",
-      "confidence": 0.87
+      "confidence": 0.87,
+      "speciesPrediction": {
+        "label": "snow leopard",
+        "confidence": 0.93,
+        "scientificName": "Panthera uncia",
+        "taxonRank": "species",
+        "source": "classifier"
+      }
     }
   ]
 }
 
 GET /api/health
-返回：{ "ok": true, "model_version": "megadetector v5" }
+返回：{ "ok": true, "model_version": "SpeciesNet 4.0.3a" }
 ```
 
-后端不存储图片，接收推理、返回结果之后丢弃图像。
+`speciesPrediction` 可为空；只有得到可用动物分类建议时才包含具体物种或更高分类层级。后端不存储图片，接收推理、返回结果之后丢弃图像。
 
 ## 6. 数据模型（核心）
 
@@ -400,7 +408,7 @@ interface Site {
 ## 8. 风险与取舍
 
 1. **File System Access 权限丢失**：浏览器刷新、权限回收会丢失句柄，不做强保证，提供重新导入入口；
-2. **MegaDetector 推理速度**：CPU 很慢，文档明确告知，推荐有 GPU 的本地机器；
+2. **SpeciesNet 推理速度与分类准确度**：CPU 可能较慢，且低质量、夜间或红外影像的物种分类需要人工复核；
 3. **物种名录不可能全**：只内置精简名录，允许用户自定义导入；
 4. **标准版本更新**：Camtrap DP / DwC 如果更新，留出版本标记，方便后续适配；
 5. **不做复杂权限**：MVP 面向单人内业，不是多用户 SaaS。
@@ -409,7 +417,7 @@ interface Site {
 
 满足全部下面条件，就可以发给青远、南京环科所、朱雀会：
 
-- ✅：可以导入公开样图，成功调用 MegaDetector，拿到检测框；
+- ✅：可以导入公开样图，成功调用 SpeciesNet，获得检测框和物种分类建议；
 - ✅：人工标注流程通顺，快捷键可用；
 - ✅：导出的 Camtrap DP、DwC-A 使用标准校验工具验证合法；
 - ✅：导出 Excel 台账符合国内常规调查表；

@@ -299,6 +299,13 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
 .detection-head b { color: #526452; font-size: 9px; }
 .detection-head small { margin-top: 3px; color: #9aa59b; font-size: 8px; }
 .detection-head button { width: 23px; height: 23px; border: 1px solid #e5ebe2; border-radius: 5px; background: #fff; color: #668466; cursor: pointer; }
+.species-predictions { display: grid; gap: 5px; margin-top: 8px; }
+.species-prediction-row { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid #e5ebe2; border-radius: 5px; background: #fff; }
+.species-prediction-row > div { min-width: 0; flex: 1; }
+.species-prediction-row b, .species-prediction-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.species-prediction-row b { color: #526452; font-size: 8px; }
+.species-prediction-row small { margin-top: 3px; color: #9aa59b; font-size: 7px; }
+.species-prediction-row button { padding: 4px 6px; border: 1px solid #dfe8dc; border-radius: 4px; background: #f1f6ef; color: #5e7d61; font-size: 7px; cursor: pointer; white-space: nowrap; }
 .threshold-control { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin-top: 10px; color: #859186; font-size: 8px; }
 .threshold-control b { color: #5e795f; }
 .threshold-control input { grid-column: 1 / -1; width: 100%; height: 13px; accent-color: #688968; }

@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { deleteProject, importProject, listImages, listProjects, saveImages, saveProject } from './db'
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset, makeImageRecord, parseSitesCsv } from './parsing'
-import type { Annotation, AnnotationCategory, ImageRecord, Project, Site } from './types'
+import { bilingualSpeciesName, chineseSpeciesName } from './speciesNames'
+import type { Annotation, AnnotationCategory, Detection, ImageRecord, Project, Site } from './types'
 
 type View = 'overview' | 'review' | 'map' | 'quality' | 'export'
 
@@ -547,6 +548,15 @@ async function runDetection(targets: ImageRecord[] = currentRecord.value ? [curr
   else if (failedDetectionIds.value.length > 1) showError(`${failedDetectionIds.value.length} 张影像推理失败，可重试。`)
 }
 
+function applySpeciesSuggestion(detection: Detection): void {
+  const suggestion = detection.speciesPrediction
+  if (!suggestion) return
+  form.category = 'animal'
+  form.taxonName = chineseSpeciesName(suggestion) || suggestion.label
+  form.scientificName = suggestion.scientificName || ''
+  notify('已填入 SpeciesNet 分类建议；请人工核验后再保存。')
+}
+
 async function checkDetector(): Promise<void> {
   try {
     const response = await fetch(`${detectorUrl.value.replace(/\/+$/, '')}/api/health`)
@@ -1066,7 +1076,14 @@ const navItems: { key: View; label: string; symbol: string }[] = [
                 <div class="form-section"><label class="field-label" for="notes">行为 / 调查备注 <span>可选</span></label><textarea id="notes" v-model="form.notes" rows="3" placeholder="记录行为、环境或其他观察…"></textarea></div>
                 <div class="form-section"><label class="field-label" for="annotator">标注人 <span>可选</span></label><input id="annotator" v-model="form.annotatedBy" placeholder="姓名或团队" /></div>
                 <div class="detection-box">
-                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>MegaDetector 检测</b><small>{{ currentRecord.detections.length ? `${currentRecord.detections.length} 个候选框` : currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !localFiles.has(currentRecord.id)" @click="runDetection()">↻</button></div>
+                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>SpeciesNet 检测与物种分类</b><small>{{ currentRecord.detections.length ? `${currentRecord.detections.length} 个候选框` : currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !localFiles.has(currentRecord.id)" @click="runDetection()">↻</button></div>
+                  <div v-if="currentRecord.detections.some(item => item.speciesPrediction)" class="species-predictions">
+                    <div v-for="(detection, index) in currentRecord.detections.filter(item => item.speciesPrediction)" :key="index" class="species-prediction-row">
+                      <div><b>{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>{{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
+                      <button @click="applySpeciesSuggestion(detection)">填入标注</button>
+                    </div>
+                    <small class="field-hint">模型结果仅作建议；请核验后再保存为人工标注。</small>
+                  </div>
                   <label class="threshold-control"><span>置信度阈值</span><b>{{ confidencePercent(confidenceThreshold) }}</b><input v-model.number="confidenceThreshold" type="range" min="0" max="1" step="0.05" /></label>
                   <div class="detector-config"><input v-model="detectorUrl" aria-label="推理服务地址" /><button @click="checkDetector">测试连接</button></div>
                 </div>
