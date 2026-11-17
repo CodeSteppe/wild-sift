@@ -12,7 +12,9 @@ export interface SpeciesPrediction {
 export interface Detection {
   bbox: [number, number, number, number]
   category: DetectionCategory
-  confidence: number
+  speciesNetConfidence?: number | null
+  detectorConfidence?: number | null
+  confidence?: number
   speciesPrediction?: SpeciesPrediction | null
 }
 
@@ -21,6 +23,7 @@ export interface Annotation {
   isFalseTrigger: boolean
   category: AnnotationCategory
   taxonName?: string
+  englishName?: string
   scientificName?: string
   count?: number
   individualId?: string

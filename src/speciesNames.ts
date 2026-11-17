@@ -42,13 +42,19 @@ export function chineseSpeciesName(
   return CHINESE_NAMES_BY_ENGLISH_NAME[englishName]
 }
 
-export function bilingualSpeciesName(
+export function englishSpeciesName(
   prediction: SpeciesPrediction | null | undefined,
 ): string {
   if (!prediction) return ''
   const englishName = prediction.label.trim()
-  const formattedEnglishName =
-    englishName.slice(0, 1).toUpperCase() + englishName.slice(1)
+  return englishName.slice(0, 1).toUpperCase() + englishName.slice(1)
+}
+
+export function bilingualSpeciesName(
+  prediction: SpeciesPrediction | null | undefined,
+): string {
+  if (!prediction) return ''
+  const formattedEnglishName = englishSpeciesName(prediction)
   const chineseName = chineseSpeciesName(prediction)
   return chineseName
     ? `${chineseName} / ${formattedEnglishName}`

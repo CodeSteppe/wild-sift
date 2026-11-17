@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
-import { deleteProject, importProject, listImages, listProjects, saveImages, saveProject } from './db'
+import { deleteImageRecord, deleteProject, importProject, listImages, listProjects, saveImages, saveProject } from './db'
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset, makeImageRecord, parseSitesCsv } from './parsing'
-import { bilingualSpeciesName, chineseSpeciesName } from './speciesNames'
+import { bilingualSpeciesName, chineseSpeciesName, englishSpeciesName } from './speciesNames'
 import type { Annotation, AnnotationCategory, Detection, ImageRecord, Project, Site } from './types'
 
 type View = 'overview' | 'review' | 'map' | 'quality' | 'export'
+
+const detectionCategoryNames: Record<Detection['category'], string> = {
+  animal: '动物 / animal',
+  person: '人员 / person',
+  vehicle: '车辆 / vehicle',
+}
 
 const projects = ref<Project[]>([])
 const currentProject = ref<Project | null>(null)
@@ -34,9 +40,11 @@ const backupInput = ref<HTMLInputElement | null>(null)
 const mapElement = ref<HTMLElement | null>(null)
 const fileVersion = ref(0)
 const currentFileUrl = ref('')
+const currentImageAspectRatio = ref<number | null>(null)
+const detectionOverlayHeight = computed(() => currentImageAspectRatio.value ? 100 / currentImageAspectRatio.value : 100)
 const selectedSite = ref('')
 const detectorUrl = ref('http://127.0.0.1:8000')
-const confidenceThreshold = ref(0.2)
+const speciesConfidenceThreshold = ref(0.65)
 const detectionProgress = ref(0)
 const detectionTotal = ref(0)
 const detectionPaused = ref(false)
@@ -59,6 +67,7 @@ const projectForm = reactive({
 const form = reactive({
   category: 'animal' as AnnotationCategory,
   taxonName: '',
+  englishName: '',
   scientificName: '',
   count: 1 as number | undefined,
   individualId: '',
@@ -86,10 +95,26 @@ const filteredRecords = computed(() => {
     if (speciesFilter.value && record.annotation?.taxonName !== speciesFilter.value) return false
     if (startDateFilter.value && (record.captureTime || '').slice(0, 10) < startDateFilter.value) return false
     if (endDateFilter.value && (record.captureTime || '').slice(0, 10) > endDateFilter.value) return false
-    return !search || `${record.fileName} ${record.filePath} ${record.cameraId || ''} ${record.annotation?.taxonName || ''}`.toLowerCase().includes(search)
+    return !search || `${record.fileName} ${record.filePath} ${record.cameraId || ''} ${record.annotation?.taxonName || ''} ${record.annotation?.englishName || ''}`.toLowerCase().includes(search)
   })
 })
 const currentRecord = computed(() => filteredRecords.value[currentIndex.value] ?? null)
+const speciesPredictions = computed(() => {
+  if (form.category !== 'animal') return []
+  return currentRecord.value?.detections.filter(
+    (detection) => detection.speciesPrediction
+      && detection.speciesPrediction.confidence >= speciesConfidenceThreshold.value,
+  ) ?? []
+})
+const visibleDetections = computed(() => {
+  const detections = currentRecord.value?.detections ?? []
+  if (form.category !== 'animal') return detections
+  return detections.filter((detection) => {
+    if (detection.category !== 'animal') return true
+    const confidence = speciesNetConfidence(detection)
+    return confidence !== undefined && confidence >= speciesConfidenceThreshold.value
+  })
+})
 const unresolvedRecords = computed(() => records.value.filter((record) => !record.captureTime || !record.cameraId))
 const qualityIssues = computed(() => {
   const issues: { title: string; detail: string; recordId?: string; type: string }[] = []
@@ -166,6 +191,7 @@ watch(currentRecord, (record) => {
   const annotation = record.annotation
   form.category = annotation?.category || 'animal'
   form.taxonName = annotation?.taxonName || ''
+  form.englishName = annotation?.englishName || ''
   form.scientificName = annotation?.scientificName || ''
   form.count = annotation?.count ?? 1
   form.individualId = annotation?.individualId || ''
@@ -178,6 +204,7 @@ watch(currentRecord, (record) => {
 
 watch([currentRecord, fileVersion], ([record]) => {
   if (currentFileUrl.value) URL.revokeObjectURL(currentFileUrl.value)
+  currentImageAspectRatio.value = null
   const file = record ? localFiles.get(record.id) : undefined
   currentFileUrl.value = file ? URL.createObjectURL(file) : ''
 })
@@ -288,6 +315,7 @@ async function persistImages(images: ImageRecord[]): Promise<boolean> {
 function resetForm(): void {
   form.category = 'animal'
   form.taxonName = ''
+  form.englishName = ''
   form.scientificName = ''
   form.count = 1
   form.individualId = ''
@@ -369,12 +397,17 @@ async function importImages(files: File[]): Promise<void> {
     showError('没有找到 JPG/JPEG 影像。')
     return
   }
+  const selectedRecordId = currentRecord.value?.id
   const known = new Map(records.value.map((record) => [record.filePath.toLowerCase(), record]))
   const additions: ImageRecord[] = []
+  let reattached = 0
   for (const file of validFiles) {
     const path = file.webkitRelativePath || file.name
     const old = known.get(path.toLowerCase())
-    if (old) localFiles.set(old.id, file)
+    if (old) {
+      localFiles.set(old.id, file)
+      reattached += 1
+    }
     else {
       const record = makeImageRecord(file, currentProject.value.id, path)
       additions.push(record)
@@ -390,9 +423,18 @@ async function importImages(files: File[]): Promise<void> {
     records.value = [...records.value, ...additions].sort((a, b) => (a.captureTime || '').localeCompare(b.captureTime || ''))
     projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
   }
-  currentIndex.value = 0
+  const selectedIndex = reattached && selectedRecordId
+    ? filteredRecords.value.findIndex((record) => record.id === selectedRecordId)
+    : -1
+  currentIndex.value = selectedIndex >= 0 ? selectedIndex : 0
   view.value = 'review'
-  notify(`${validFiles.length} 张影像已载入；只保存元数据，原图不会上传或写入数据库。`)
+  if (reattached) {
+    notify(additions.length
+      ? `已重新关联 ${reattached} 张影像，并新增 ${additions.length} 张；原图不会上传或写入数据库。`
+      : `已重新关联 ${reattached} 张影像，可恢复预览；原图不会上传或写入数据库。`)
+  } else {
+    notify(`${validFiles.length} 张影像已载入；只保存元数据，原图不会上传或写入数据库。`)
+  }
 }
 
 async function saveAnnotation(moveNext = false): Promise<void> {
@@ -405,6 +447,7 @@ async function saveAnnotation(moveNext = false): Promise<void> {
     isFalseTrigger: form.category === 'false-trigger',
     category: form.category,
     taxonName: form.taxonName.trim() || undefined,
+    englishName: form.englishName.trim() || undefined,
     scientificName: form.scientificName.trim() || undefined,
     count: form.count || undefined,
     individualId: form.individualId.trim() || undefined,
@@ -528,7 +571,15 @@ async function runDetection(targets: ImageRecord[] = currentRecord.value ? [curr
       if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`)
       const result = await response.json() as { detections?: ImageRecord['detections'] }
       if (!Array.isArray(result.detections)) throw new Error('推理服务返回了无效结果。')
-      const detections = result.detections.filter((item) => Number.isFinite(item.confidence) && item.confidence >= confidenceThreshold.value)
+      const targetCategory = record.id === currentRecord.value?.id
+        ? form.category
+        : record.annotation?.category ?? 'animal'
+      const confidenceThreshold = targetCategory === 'animal' ? speciesConfidenceThreshold.value : 0
+      const detections = result.detections.filter((item) => {
+        if (targetCategory !== 'animal' || item.category !== 'animal') return true
+        const confidence = speciesNetConfidence(item)
+        return confidence !== undefined && Number.isFinite(confidence) && confidence >= confidenceThreshold
+      })
       const updated: ImageRecord = { ...record, detections, status: 'detected' }
       if (!await persistImages([updated])) {
         failedDetectionIds.value.push(record.id)
@@ -551,10 +602,51 @@ async function runDetection(targets: ImageRecord[] = currentRecord.value ? [curr
 function applySpeciesSuggestion(detection: Detection): void {
   const suggestion = detection.speciesPrediction
   if (!suggestion) return
+  const chineseName = chineseSpeciesName(suggestion)
   form.category = 'animal'
-  form.taxonName = chineseSpeciesName(suggestion) || suggestion.label
+  form.taxonName = chineseName || ''
+  form.englishName = englishSpeciesName(suggestion)
   form.scientificName = suggestion.scientificName || ''
-  notify('已填入 SpeciesNet 分类建议；请人工核验后再保存。')
+  notify(chineseName
+    ? '已填入中文俗名、英文俗名和学名；请人工核验后再保存。'
+    : '已填入英文俗名和学名；本地词表暂无中文名，请手动补充。')
+}
+
+function detectionLabel(detection: Detection): string {
+  if (form.category !== 'animal' || detection.category !== 'animal') {
+    return detectionCategoryNames[detection.category]
+  }
+
+  const annotationNames = [form.taxonName.trim(), form.englishName.trim()].filter(Boolean)
+  if (annotationNames.length) return annotationNames.join(' / ')
+
+  const speciesPrediction = detection.speciesPrediction
+  return speciesPrediction && speciesPrediction.confidence >= speciesConfidenceThreshold.value
+    ? bilingualSpeciesName(speciesPrediction)
+    : detectionCategoryNames.animal
+}
+
+function speciesNetConfidence(detection: Detection): number | undefined {
+  if (typeof detection.speciesNetConfidence === 'number' && Number.isFinite(detection.speciesNetConfidence)) {
+    return detection.speciesNetConfidence
+  }
+  if (detection.category === 'animal' && detection.speciesPrediction) {
+    return detection.speciesPrediction.confidence
+  }
+  return undefined
+}
+
+function detectorConfidence(detection: Detection): number | undefined {
+  const confidence = detection.detectorConfidence ?? detection.confidence
+  return typeof confidence === 'number' && Number.isFinite(confidence) ? confidence : undefined
+}
+
+function detectionOverlayLabel(detection: Detection): string {
+  const label = detectionLabel(detection)
+  const confidence = form.category === 'animal' && detection.category === 'animal'
+    ? speciesNetConfidence(detection)
+    : detectorConfidence(detection)
+  return confidence === undefined ? label : `${label} ${confidencePercent(confidence)}`
 }
 
 async function checkDetector(): Promise<void> {
@@ -581,6 +673,12 @@ function goToRecord(recordId?: string): void {
   const index = filteredRecords.value.findIndex((record) => record.id === recordId)
   if (index >= 0) currentIndex.value = index
   view.value = 'review'
+}
+
+function updateImageAspectRatio(event: Event): void {
+  const image = event.currentTarget
+  if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) return
+  currentImageAspectRatio.value = image.naturalWidth / image.naturalHeight
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -630,6 +728,31 @@ async function deleteCurrentProject(): Promise<void> {
   notify('项目及其本地元数据已删除。')
 }
 
+async function deleteCurrentImage(): Promise<void> {
+  const record = currentRecord.value
+  const project = currentProject.value
+  if (!record || !project) return
+  if (busy.value) {
+    showError('推理任务运行期间不能删除影像。')
+    return
+  }
+  if (!window.confirm(`确定删除「${record.fileName}」的本地记录、检测结果和标注吗？原始影像文件不会被删除。`)) return
+
+  try {
+    await deleteImageRecord(record.id)
+  } catch (error) {
+    showError(`删除影像记录失败：${messageOf(error)}`)
+    return
+  }
+
+  localFiles.delete(record.id)
+  failedDetectionIds.value = failedDetectionIds.value.filter((id) => id !== record.id)
+  records.value = records.value.filter((item) => item.id !== record.id)
+  currentIndex.value = Math.max(0, Math.min(currentIndex.value, filteredRecords.value.length - 1))
+  projectStats.value[project.id] = { images: records.value.length, reviewed: reviewedRecords.value }
+  notify('影像记录及其检测结果和标注已删除；原始影像文件未删除。')
+}
+
 async function loadDemoProject(): Promise<void> {
   const project: Project = {
     id: crypto.randomUUID(),
@@ -658,6 +781,7 @@ async function loadDemoProject(): Promise<void> {
       isFalseTrigger: !animal,
       category: animal ? 'animal' : 'false-trigger',
       taxonName: animal ? ['豹猫', '赤麂', '野猪', '中华鬣羚'][index % 4] : undefined,
+      englishName: animal ? ['leopard cat', 'Indian muntjac', 'wild boar', 'Chinese serow'][index % 4] : undefined,
       scientificName: animal ? ['Prionailurus bengalensis', 'Muntiacus vaginalis', 'Sus scrofa', 'Capricornis milneedwardsii'][index % 4] : undefined,
       count: animal ? (index % 3) + 1 : undefined,
       individualId: undefined,
@@ -673,7 +797,7 @@ async function loadDemoProject(): Promise<void> {
       captureTime: time.toISOString().slice(0, 19),
       cameraId: `CAM${String(index % 4 + 1).padStart(2, '0')}`,
       siteId: site.siteId,
-      detections: animal ? [{ bbox: [0.2, 0.18, 0.75, 0.82], category: 'animal', confidence: 0.72 + (index % 20) / 100 }] : [],
+      detections: animal ? [{ bbox: [0.2, 0.18, 0.75, 0.82], category: 'animal', speciesNetConfidence: 0.72 + (index % 20) / 100 }] : [],
       annotation,
       status: reviewed ? 'reviewed' : 'detected',
       importedAt: new Date().toISOString(),
@@ -1036,14 +1160,14 @@ const navItems: { key: View; label: string; symbol: string }[] = [
 
           <div v-if="currentRecord" class="review-layout">
             <section class="image-stage">
-              <div class="stage-topbar"><div><span class="stage-live-dot"></span>{{ currentRecord.cameraId || '相机未识别' }}<span class="stage-divider">/</span>{{ currentRecord.siteId || '位点未绑定' }}</div><div><span>{{ currentIndex + 1 }} <i>/</i> {{ filteredRecords.length }}</span><button title="上一张" :disabled="currentIndex === 0" @click="goToPrevious">←</button><button title="下一张" :disabled="currentIndex >= filteredRecords.length - 1" @click="goToNext">→</button></div></div>
+              <div class="stage-topbar"><div><span class="stage-live-dot"></span>{{ currentRecord.cameraId || '相机未识别' }}<span class="stage-divider">/</span>{{ currentRecord.siteId || '位点未绑定' }}</div><div><span>{{ currentIndex + 1 }} <i>/</i> {{ filteredRecords.length }}</span><button title="上一张" :disabled="currentIndex === 0" @click="goToPrevious">←</button><button title="下一张" :disabled="currentIndex >= filteredRecords.length - 1" @click="goToNext">→</button><button class="delete-image-button" title="删除当前影像记录；不会删除原始文件" :disabled="busy" @click="deleteCurrentImage">删除影像</button></div></div>
               <div class="image-canvas">
-                <img v-if="currentFileUrl" :src="currentFileUrl" :alt="currentRecord.fileName" />
-                <div v-else class="image-placeholder"><div class="placeholder-landscape"><span class="placeholder-moon"></span><span class="placeholder-hill"></span><span class="placeholder-hill second-hill"></span><span class="placeholder-tree">♠</span><span class="placeholder-animal">⌁</span></div><div class="placeholder-caption"><span>影像预览不可用</span><small>{{ currentRecord.fileName }} · 重新选择原始文件以查看照片</small></div></div>
-                <svg v-if="currentFileUrl && currentRecord.detections.length" class="detection-overlay" viewBox="0 0 100 100" preserveAspectRatio="none">
-                  <g v-for="(detection, index) in currentRecord.detections.filter(item => item.confidence >= confidenceThreshold)" :key="index">
-                    <rect :x="detection.bbox[0] * 100" :y="detection.bbox[1] * 100" :width="(detection.bbox[2] - detection.bbox[0]) * 100" :height="(detection.bbox[3] - detection.bbox[1]) * 100" fill="rgba(116, 179, 126, .12)" stroke="#a8e1ae" stroke-width=".28" />
-                    <text :x="detection.bbox[0] * 100" :y="Math.max(detection.bbox[1] * 100 - 1, 4)" class="bbox-label">{{ detection.category }} {{ confidencePercent(detection.confidence) }}</text>
+                <img v-if="currentFileUrl" :src="currentFileUrl" :alt="currentRecord.fileName" @load="updateImageAspectRatio" />
+                <div v-else class="image-placeholder"><div class="placeholder-landscape"><span class="placeholder-moon"></span><span class="placeholder-hill"></span><span class="placeholder-hill second-hill"></span><span class="placeholder-tree">♠</span><span class="placeholder-animal">⌁</span></div><div class="placeholder-caption"><span>影像预览不可用</span><small>{{ currentRecord.fileName }} · 请按导入时相同方式重新选择文件或文件夹</small><div class="placeholder-actions"><button :disabled="busy" @click.stop="imageInput?.click()">重新选择影像</button><button :disabled="busy" @click.stop="directoryInput?.click()">重新选择文件夹</button></div></div></div>
+                <svg v-if="currentFileUrl && currentImageAspectRatio && currentRecord.detections.length" class="detection-overlay" :viewBox="`0 0 100 ${detectionOverlayHeight}`" preserveAspectRatio="xMidYMid meet">
+                  <g v-for="(detection, index) in visibleDetections" :key="index">
+                    <rect :x="detection.bbox[0] * 100" :y="detection.bbox[1] * detectionOverlayHeight" :width="(detection.bbox[2] - detection.bbox[0]) * 100" :height="(detection.bbox[3] - detection.bbox[1]) * detectionOverlayHeight" fill="rgba(116, 179, 126, .12)" stroke="#a8e1ae" stroke-width=".28" />
+                    <text :x="detection.bbox[0] * 100" :y="Math.max(detection.bbox[1] * detectionOverlayHeight - 1, 4)" class="bbox-label">{{ detectionOverlayLabel(detection) }}</text>
                   </g>
                 </svg>
                 <span class="stage-counter">{{ currentRecord.detections.length }} 个检测框</span>
@@ -1065,10 +1189,13 @@ const navItems: { key: View; label: string; symbol: string }[] = [
                   </div>
                 </div>
                 <div v-if="form.category === 'animal'" class="form-section species-section">
-                  <label class="field-label" for="taxon-name">物种名称 <span>可选</span></label>
-                  <input id="taxon-name" v-model="form.taxonName" list="species-list" placeholder="输入中文名或学名" />
+                  <label class="field-label" for="taxon-name">中文俗名 <span>可选</span></label>
+                  <input id="taxon-name" v-model="form.taxonName" list="species-list" placeholder="输入中文名" />
                   <datalist id="species-list"><option value="豹猫"></option><option value="赤麂"></option><option value="野猪"></option><option value="中华鬣羚"></option><option value="小熊猫"></option><option value="藏酋猴"></option></datalist>
-                  <input v-model="form.scientificName" class="field-secondary" placeholder="学名（可选）" />
+                  <label class="field-label" for="english-name">英文俗名 <span>可选</span></label>
+                  <input id="english-name" v-model="form.englishName" placeholder="如 Virginia opossum" />
+                  <label class="field-label" for="scientific-name">学名 <span>可选</span></label>
+                  <input id="scientific-name" v-model="form.scientificName" class="field-secondary" placeholder="如 Didelphis virginiana" />
                   <div class="field-pair"><label><span>数量</span><input v-model.number="form.count" type="number" min="1" /></label><label><span>个体标记</span><input v-model="form.individualId" placeholder="如 豹猫 #01" /></label></div>
                 </div>
                 <div class="form-section"><label class="field-label">相机与时间 <span>可手动修正</span></label><div class="metadata-edit"><input v-model="form.cameraId" aria-label="相机编号" placeholder="相机编号" /><input v-model="form.captureTime" aria-label="拍摄时间" type="datetime-local" /></div></div>
@@ -1076,15 +1203,15 @@ const navItems: { key: View; label: string; symbol: string }[] = [
                 <div class="form-section"><label class="field-label" for="notes">行为 / 调查备注 <span>可选</span></label><textarea id="notes" v-model="form.notes" rows="3" placeholder="记录行为、环境或其他观察…"></textarea></div>
                 <div class="form-section"><label class="field-label" for="annotator">标注人 <span>可选</span></label><input id="annotator" v-model="form.annotatedBy" placeholder="姓名或团队" /></div>
                 <div class="detection-box">
-                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>SpeciesNet 检测与物种分类</b><small>{{ currentRecord.detections.length ? `${currentRecord.detections.length} 个候选框` : currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !localFiles.has(currentRecord.id)" @click="runDetection()">↻</button></div>
-                  <div v-if="currentRecord.detections.some(item => item.speciesPrediction)" class="species-predictions">
-                    <div v-for="(detection, index) in currentRecord.detections.filter(item => item.speciesPrediction)" :key="index" class="species-prediction-row">
+                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small>{{ currentRecord.detections.length ? `${currentRecord.detections.length} 个候选框` : currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !localFiles.has(currentRecord.id)" @click="runDetection()">↻</button></div>
+                  <div v-if="form.category === 'animal' && speciesPredictions.length" class="species-predictions">
+                    <div v-for="(detection, index) in speciesPredictions" :key="index" class="species-prediction-row">
                       <div><b>{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>{{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
                       <button @click="applySpeciesSuggestion(detection)">填入标注</button>
                     </div>
                     <small class="field-hint">模型结果仅作建议；请核验后再保存为人工标注。</small>
                   </div>
-                  <label class="threshold-control"><span>置信度阈值</span><b>{{ confidencePercent(confidenceThreshold) }}</b><input v-model.number="confidenceThreshold" type="range" min="0" max="1" step="0.05" /></label>
+                  <label v-if="form.category === 'animal'" class="threshold-control"><span>SpeciesNet 综合置信度阈值</span><b>{{ confidencePercent(speciesConfidenceThreshold) }}</b><input v-model.number="speciesConfidenceThreshold" aria-label="SpeciesNet 置信度阈值" type="range" min="0" max="1" step="0.05" /></label>
                   <div class="detector-config"><input v-model="detectorUrl" aria-label="推理服务地址" /><button @click="checkDetector">测试连接</button></div>
                 </div>
               </div>

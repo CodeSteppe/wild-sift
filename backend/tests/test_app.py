@@ -16,7 +16,8 @@ class DetectorApiTest(unittest.TestCase):
             {
                 "bbox": [0.1, 0.2, 0.8, 0.9],
                 "category": "animal",
-                "confidence": 0.87,
+                "species_net_confidence": 0.87,
+                "detector_confidence": 0.72,
                 "species_prediction": {
                     "label": "snow leopard",
                     "confidence": 0.93,
@@ -35,8 +36,12 @@ class DetectorApiTest(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
+        detection = response.json()["detections"][0]
+        self.assertEqual(detection["speciesNetConfidence"], 0.87)
+        self.assertEqual(detection["detectorConfidence"], 0.72)
+        self.assertNotIn("confidence", detection)
         self.assertEqual(
-            response.json()["detections"][0]["speciesPrediction"],
+            detection["speciesPrediction"],
             {
                 "label": "snow leopard",
                 "confidence": 0.93,

@@ -30,6 +30,16 @@ _TAXONOMIC_RANKS = ("class", "order", "family", "genus", "species")
 _NON_SPECIES_LABELS = {"animal", "blank", "human", "no cv result", "vehicle"}
 
 
+def _classification_confidence(classification: dict[str, Any]) -> float:
+    try:
+        confidence = float(classification["score"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise RuntimeError("SpeciesNet returned an invalid classification confidence.") from error
+    if not math.isfinite(confidence) or not 0 <= confidence <= 1:
+        raise RuntimeError("SpeciesNet returned an invalid classification confidence.")
+    return confidence
+
+
 def _species_prediction(classification: Any) -> dict[str, Any] | None:
     if not isinstance(classification, dict):
         return None
@@ -41,9 +51,7 @@ def _species_prediction(classification: Any) -> dict[str, Any] | None:
     if len(parts) != 7:
         raise RuntimeError("SpeciesNet returned a classification with an invalid taxonomy label.")
 
-    confidence = float(classification["score"])
-    if not math.isfinite(confidence) or not 0 <= confidence <= 1:
-        raise RuntimeError("SpeciesNet returned an invalid classification confidence.")
+    confidence = _classification_confidence(classification)
 
     taxonomy = [
         (rank, value)
@@ -130,15 +138,17 @@ def detect(image_bytes: bytes) -> list[dict[str, Any]]:
         if category is None:
             raise RuntimeError(f"SpeciesNet returned an unsupported category: {detection.get('label')}")
 
+        classification = classified.get("processed_classification")
+        if not isinstance(classification, dict):
+            continue
         result: dict[str, Any] = {
             "bbox": _xywh_to_xyxy(detection["bbox"]),
             "category": category,
-            "confidence": float(detection["conf"]),
+            "species_net_confidence": _classification_confidence(classification),
+            "detector_confidence": float(detection["conf"]),
         }
         if category == "animal":
-            species_prediction = _species_prediction(
-                classified.get("processed_classification")
-            )
+            species_prediction = _species_prediction(classification)
             if species_prediction:
                 result["species_prediction"] = species_prediction
         output.append(result)

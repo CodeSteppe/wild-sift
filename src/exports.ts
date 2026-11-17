@@ -12,6 +12,13 @@ const tsv = (rows: Record<string, unknown>[], columns: string[]) => {
   return [columns.join('\t'), ...rows.map((row) => columns.map((column) => clean(row[column])).join('\t'))].join('\r\n')
 }
 
+function annotationRemarks(notes: string | undefined, englishName: string | undefined): string {
+  return [
+    notes?.trim(),
+    englishName?.trim() ? `English common name: ${englishName.trim()}` : undefined,
+  ].filter((value): value is string => Boolean(value)).join('; ')
+}
+
 function getVerifiedRows(project: Project, images: ImageRecord[]) {
   return images.filter((image) => image.annotation?.verified).map((image) => {
     const site = project.sites.find((item) => item.siteId === image.siteId)
@@ -28,6 +35,7 @@ export async function exportWorkbook(project: Project, images: ImageRecord[]): P
     纬度: site?.lat ?? '',
     拍摄时间: image.captureTime || '',
     物种中文名: annotation.taxonName || '',
+    物种英文名: annotation.englishName || '',
     学名: annotation.scientificName || '',
     数量: annotation.count ?? '',
     判定类型: annotation.isFalseTrigger ? '假触发' : annotation.category,
@@ -36,7 +44,7 @@ export async function exportWorkbook(project: Project, images: ImageRecord[]): P
     文件名: image.fileName,
   }))
   const columns = Object.keys(rows[0] ?? {
-    相机编号: '', 位点: '', 经度: '', 纬度: '', 拍摄时间: '', 物种中文名: '',
+    相机编号: '', 位点: '', 经度: '', 纬度: '', 拍摄时间: '', 物种中文名: '', 物种英文名: '',
     学名: '', 数量: '', 判定类型: '', 标注人: '', 备注: '', 文件名: '',
   })
   const sheetRows = [columns, ...rows.map((row) => columns.map((column) => row[column]))]
@@ -103,8 +111,10 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
       classificationMethod: 'human',
       classifiedBy: annotation.annotatedBy,
       classificationTimestamp: annotation.annotatedAt,
-      classificationProbability: detection?.confidence ?? '',
-      observationComments: annotation.notes || '',
+      classificationProbability: annotation.category === 'animal'
+        ? detection?.speciesNetConfidence ?? detection?.speciesPrediction?.confidence ?? ''
+        : detection?.detectorConfidence ?? detection?.confidence ?? '',
+      observationComments: annotationRemarks(annotation.notes, annotation.englishName),
     }))
   })
   const deploymentColumns = ['deploymentID', 'locationID', 'locationName', 'latitude', 'longitude', 'deploymentStart', 'deploymentEnd', 'habitat']
@@ -173,7 +183,7 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
     geodeticDatum: 'WGS84',
     identifiedBy: annotation.annotatedBy,
     identificationDate: annotation.annotatedAt,
-    identificationRemarks: annotation.notes || '',
+    identificationRemarks: annotationRemarks(annotation.notes, annotation.englishName),
     occurrenceRemarks: `cameraId=${image.cameraId || ''}; siteId=${image.siteId || ''}`,
     individualCount: annotation.count ?? 1,
     occurrenceStatus: 'present',

@@ -163,6 +163,9 @@ class SpeciesNetAdapterTest(unittest.TestCase):
         self.assertEqual(result[0]["bbox"][:3], [0.1, 0.2, 0.4])
         self.assertAlmostEqual(result[0]["bbox"][3], 0.6)
         self.assertEqual(result[0]["category"], "animal")
+        self.assertEqual(result[0]["species_net_confidence"], 0.93)
+        self.assertEqual(result[0]["detector_confidence"], 0.9)
+        self.assertNotIn("confidence", result[0])
         self.assertEqual(
             result[0]["species_prediction"],
             {
@@ -174,8 +177,12 @@ class SpeciesNetAdapterTest(unittest.TestCase):
             },
         )
         self.assertEqual(result[1]["category"], "vehicle")
+        self.assertEqual(result[1]["species_net_confidence"], 0.93)
+        self.assertEqual(result[1]["detector_confidence"], 0.75)
         self.assertNotIn("species_prediction", result[1])
         self.assertEqual(result[2]["category"], "person")
+        self.assertEqual(result[2]["species_net_confidence"], 0.93)
+        self.assertEqual(result[2]["detector_confidence"], 0.8)
         self.assertNotIn("species_prediction", result[2])
         self.assertEqual(self.adapter.classifier.bboxes[0], FakeBBox(0.1, 0.2, 0.3, 0.4))
         self.assertFalse(self.adapter.ensemble.geofence)

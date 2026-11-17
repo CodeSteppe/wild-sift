@@ -34,7 +34,9 @@ npm run preview
 
 ## 本地推理服务
 
-推理服务只绑定本地接口，单张 JPEG 在内存中处理，不写入文件。[SpeciesNet](https://github.com/google/cameratrapai) 使用 MegaDetector 检测动物、人员和车辆，再为动物检测框提供物种分类建议；预测结果会保存为未审核的模型建议，不会自动变成已确认标注。审核界面使用内置离线对照表同时显示中文名和 SpeciesNet 英文名；未收录的名称保留英文，不会自动机翻。默认模型覆盖 2,000 多个物种及更高分类层级，但具体照片可能只能识别到较高分类，结果需要人工核验。
+推理服务只绑定本地接口，单张 JPEG 在内存中处理，不写入文件。[SpeciesNet](https://github.com/google/cameratrapai) 使用 MegaDetector 检测动物、人员和车辆，再为动物检测框提供物种分类建议；预测结果会保存为未审核的模型建议，不会自动变成已确认标注。审核界面使用内置离线对照表同时显示中文名和 SpeciesNet 英文名；点击填入后，中文俗名、英文俗名和学名会分别保存。未收录的名称保留英文，中文名需人工补充，不会自动机翻。Excel 台账分别导出中文名、英文名和学名；Camtrap DP / DwC-A 没有单独的英文俗名字段，英文名会随备注导出。默认模型覆盖 2,000 多个物种及更高分类层级，但具体照片可能只能识别到较高分类，结果需要人工核验。
+
+判定为动物时，审核区使用一个 SpeciesNet 综合置信度阈值，并在检测框和物种建议中显示 SpeciesNet 分数。判定为人员、车辆等时，仍保留检测框，并在框上显示 MegaDetector 的检测置信度；此时不显示 SpeciesNet 物种建议或阈值。
 
 首次启动会从 Kaggle 下载 SpeciesNet 分类器及 MegaDetector 权重，约 490 MB，并缓存到 `backend/models/speciesnet/`；下载完成后，模型推理在本机运行。推理期间原图不会发送到云端。默认使用 CUDA、Apple MPS（可用时），否则使用 CPU；CPU 推理可能较慢。模型、模型代码和依赖的许可证可能不同，分发或商用前请核查各自许可。
 
@@ -60,11 +62,11 @@ py -3.12 -m venv .venv-detector
 
 如果 8000 端口被占用，可在 macOS / Linux 命令中将端口改为 8001，或在 Windows 使用 `.\backend\start-detector.ps1 -Port 8001`，并将审核区的推理服务地址改为 `http://127.0.0.1:8001`。
 
-也可使用自定义适配器：设置 `WILD_SIFT_ADAPTER=module:function` 后启动 Uvicorn。函数接收 `image_bytes`，返回归一化检测框列表，格式为 `[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "confidence": 0.93}]`；可选添加 `species_prediction`（`label`、`confidence`，以及可选的 `scientific_name`、`taxon_rank` 和 `source`）。未配置适配器时，`/api/health` 显示未就绪，`/api/detect` 返回 503。
+也可使用自定义适配器：设置 `WILD_SIFT_ADAPTER=module:function` 后启动 Uvicorn。函数接收 `image_bytes`，返回归一化检测框列表，格式为 `[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "species_net_confidence": 0.93, "detector_confidence": 0.87}]`；可选添加 `species_prediction`（`label`、`confidence`，以及可选的 `scientific_name`、`taxon_rank` 和 `source`）。未配置适配器时，`/api/health` 显示未就绪，`/api/detect` 返回 503。
 
 ## 数据、导出与隐私
 
-- 项目数据使用 IndexedDB；照片不保存在数据库中。浏览器文件选择权限或会话结束后，需重新选择照片恢复预览。
+- 项目数据使用 IndexedDB；照片不保存在数据库中。审核区可删除单张影像的本地记录、检测结果和标注，但不会删除原始图片文件。刷新后若预览不可用，可在占位提示中重新选择原始影像或文件夹；请使用导入时相同的选择方式和路径，已有记录会重新关联而不会重复新增。浏览器不会因保存本地路径而自动获得文件读取权限。
 - 地图为 MapLibre 本地坐标画布，不请求外部底图服务。
 - 浏览器使用 `localhost` 推理服务时，原图只发送到该本机服务；更改推理地址可能把影像发送到该地址，请仅填写可信的本机服务。
 - 导出包不含原图。DwC-A 使用内部文件名而非可访问的照片 URL。

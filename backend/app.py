@@ -29,7 +29,12 @@ class SpeciesPrediction(BaseModel):
 class Detection(BaseModel):
     bbox: list[float] = Field(min_length=4, max_length=4)
     category: str
-    confidence: float = Field(ge=0, le=1)
+    species_net_confidence: float = Field(
+        ge=0, le=1, serialization_alias="speciesNetConfidence"
+    )
+    detector_confidence: float | None = Field(
+        default=None, ge=0, le=1, serialization_alias="detectorConfidence"
+    )
     species_prediction: SpeciesPrediction | None = Field(
         default=None, serialization_alias="speciesPrediction"
     )

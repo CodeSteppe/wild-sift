@@ -306,7 +306,8 @@ POST /api/detect
     {
       "bbox": [xmin, ymin, xmax, ymax],
       "category": "animal | person | vehicle",
-      "confidence": 0.87,
+      "speciesNetConfidence": 0.87,
+      "detectorConfidence": 0.82,
       "speciesPrediction": {
         "label": "snow leopard",
         "confidence": 0.93,
@@ -490,9 +491,10 @@ Camtrap DP 包含几张核心表：
    - `detectionID`：独立 UUID
    - `mediaID`：外键关联 media
    - `boundingBox`：归一化 `[xmin, ymin, width, height]`（⚠️ Camtrap DP 是宽高，不是 `xmax, ymax`，这是高频翻车点！）
-   - `confidence`：MegaDetector 置信度
+   - `speciesNetConfidence`：SpeciesNet 集成分类置信度
+   - `detectorConfidence`：MegaDetector 检测框置信度；仅在需要时用于非动物判定的检测框显示
    - `classification`：分两层：模型原始分类（animal/person/vehicle），人工校验后的分类（物种）
-   - `taxon.vernacularName`：中文名；`taxon.scientificName`：学名；`taxon.taxonID`：推荐使用 GBIF taxon ID（非常加分）
+   - `taxonName` / `englishName`：分别保存中文俗名和英文俗名；`taxon.scientificName`：学名；`taxon.taxonID`：推荐使用 GBIF taxon ID（非常加分）
    - `individualID`：如果用户标记个体，放这里；空则留空，不要填 `null` 以外的占位字符串
    - `verified`：布尔，表示人工复核
 
@@ -551,7 +553,7 @@ DwC‑A 是一个 zip，里面：
 | `geodeticDatum` | `WGS84`，不要省略 |
 | `identifiedBy` | 标注人 |
 | `identificationDate` | 标注时间 |
-| `identificationRemarks` | 备注：MegaDetector v5、置信度、是否人工复核 |
+| `identificationRemarks` | 备注：SpeciesNet 版本、SpeciesNet / MegaDetector 置信度、是否人工复核 |
 | `license` | 如果打算提交 GBIF，推荐 CC BY / CC BY‑NC |
 
 ### 3.2 multimedia 扩展

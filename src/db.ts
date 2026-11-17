@@ -42,6 +42,10 @@ export async function saveImages(records: ImageRecord[]): Promise<void> {
   await Promise.all([...records.map((record) => tx.store.put(serializable(record))), tx.done])
 }
 
+export async function deleteImageRecord(imageId: string): Promise<void> {
+  await (await database).delete('images', imageId)
+}
+
 export async function listImages(projectId: string): Promise<ImageRecord[]> {
   const images = await (await database).getAllFromIndex('images', 'by-project', projectId)
   return images.sort((a, b) => (a.captureTime || a.importedAt).localeCompare(b.captureTime || b.importedAt) || a.fileName.localeCompare(b.fileName))
