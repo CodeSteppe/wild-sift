@@ -18,6 +18,7 @@ const projects = ref<Project[]>([])
 const currentProject = ref<Project | null>(null)
 const records = ref<ImageRecord[]>([])
 const localFiles = new Map<string, File>()
+let previewRequest = 0
 const view = ref<View>('overview')
 const loading = ref(true)
 const busy = ref(false)
@@ -203,10 +204,17 @@ watch(currentRecord, (record) => {
 })
 
 watch([currentRecord, fileVersion], ([record]) => {
+  const request = ++previewRequest
   if (currentFileUrl.value) URL.revokeObjectURL(currentFileUrl.value)
+  currentFileUrl.value = ''
   currentImageAspectRatio.value = null
-  const file = record ? localFiles.get(record.id) : undefined
-  currentFileUrl.value = file ? URL.createObjectURL(file) : ''
+  if (!record) return
+
+  void loadImageBlob(record).then((image) => {
+    if (request === previewRequest && image) currentFileUrl.value = URL.createObjectURL(image)
+  }).catch((error: unknown) => {
+    if (request === previewRequest) showError(`无法读取原始影像「${record.fileName}」：${messageOf(error)}`)
+  })
 })
 
 watch([filterMode, query, cameraFilter, siteFilter, speciesFilter, startDateFilter, endDateFilter], () => {
@@ -229,6 +237,13 @@ watch(mapSites, (sites) => {
 }, { deep: true })
 
 onMounted(async () => {
+  if (window.wildSiftDesktop) {
+    try {
+      detectorUrl.value = await window.wildSiftDesktop.getDetectorUrl()
+    } catch (error) {
+      showError(`无法初始化本地推理服务：${messageOf(error)}`)
+    }
+  }
   try {
     projects.value = await listProjects()
   } catch (error) {
@@ -356,7 +371,9 @@ async function createProject(): Promise<void> {
   projectForm.samplingDesign = 'opportunistic'
   showProjectForm.value = false
   await openProject(project)
-  notify('项目已创建，数据只保存在当前浏览器。')
+  notify(window.wildSiftDesktop
+    ? '项目数据保存在本机应用；影像原图仍在原位置。'
+    : '项目数据只保存在当前浏览器。')
 }
 
 async function loadSiteList(event: Event): Promise<void> {
@@ -397,30 +414,57 @@ async function importImages(files: File[]): Promise<void> {
     showError('没有找到 JPG/JPEG 影像。')
     return
   }
+  const sources: { file: File; path: string; localFilePath?: string }[] = []
+  for (const file of validFiles) {
+    let localFilePath: string | undefined
+    if (window.wildSiftDesktop) {
+      try {
+        localFilePath = window.wildSiftDesktop.getPathForFile(file)
+      } catch (error) {
+        showError(`无法读取影像的本机路径：${messageOf(error)}`)
+        return
+      }
+      if (!localFilePath) {
+        showError(`无法读取影像「${file.name}」的本机路径。`)
+        return
+      }
+    }
+    sources.push({
+      file,
+      path: file.webkitRelativePath || file.name,
+      localFilePath,
+    })
+  }
+
   const selectedRecordId = currentRecord.value?.id
   const known = new Map(records.value.map((record) => [record.filePath.toLowerCase(), record]))
   const additions: ImageRecord[] = []
+  const updates: ImageRecord[] = []
   let reattached = 0
-  for (const file of validFiles) {
-    const path = file.webkitRelativePath || file.name
-    const old = known.get(path.toLowerCase())
+  for (const source of sources) {
+    const old = known.get(source.path.toLowerCase())
     if (old) {
-      localFiles.set(old.id, file)
+      localFiles.set(old.id, source.file)
+      if (source.localFilePath && source.localFilePath !== old.localFilePath) {
+        updates.push({ ...old, localFilePath: source.localFilePath })
+      }
       reattached += 1
-    }
-    else {
-      const record = makeImageRecord(file, currentProject.value.id, path)
+    } else {
+      const record = makeImageRecord(source.file.name, currentProject.value.id, source.path)
+      if (source.localFilePath) record.localFilePath = source.localFilePath
       additions.push(record)
-      localFiles.set(record.id, file)
+      localFiles.set(record.id, source.file)
     }
   }
   fileVersion.value += 1
-  if (additions.length) {
-    if (!await persistImages(additions)) {
+  if (additions.length || updates.length) {
+    if (!await persistImages([...updates, ...additions])) {
       for (const record of additions) localFiles.delete(record.id)
       return
     }
-    records.value = [...records.value, ...additions].sort((a, b) => (a.captureTime || '').localeCompare(b.captureTime || ''))
+    const updatedById = new Map([...updates, ...additions].map((record) => [record.id, record]))
+    records.value = [...records.value.map((record) => updatedById.get(record.id) ?? record), ...additions]
+      .sort((a, b) => (a.captureTime || '').localeCompare(b.captureTime || ''))
     projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
   }
   const selectedIndex = reattached && selectedRecordId
@@ -428,13 +472,36 @@ async function importImages(files: File[]): Promise<void> {
     : -1
   currentIndex.value = selectedIndex >= 0 ? selectedIndex : 0
   view.value = 'review'
+  const persistenceNote = window.wildSiftDesktop
+    ? '应用只保存本机路径，原图仍在原位置。'
+    : '原图不会上传或写入数据库。'
   if (reattached) {
     notify(additions.length
-      ? `已重新关联 ${reattached} 张影像，并新增 ${additions.length} 张；原图不会上传或写入数据库。`
-      : `已重新关联 ${reattached} 张影像，可恢复预览；原图不会上传或写入数据库。`)
+      ? `已重新关联 ${reattached} 张影像，并新增 ${additions.length} 张；${persistenceNote}`
+      : `已重新关联 ${reattached} 张影像，可恢复预览；${persistenceNote}`)
   } else {
-    notify(`${validFiles.length} 张影像已载入；只保存元数据，原图不会上传或写入数据库。`)
+    notify(`${validFiles.length} 张影像已载入；${persistenceNote}`)
   }
+}
+
+function hasImageSource(record: ImageRecord): boolean {
+  return localFiles.has(record.id) || Boolean(record.localFilePath && window.wildSiftDesktop)
+}
+
+async function loadImageBlob(record: ImageRecord): Promise<Blob | undefined> {
+  const file = localFiles.get(record.id)
+  if (file) return file
+  if (!record.localFilePath || !window.wildSiftDesktop) return undefined
+  const bytes = await window.wildSiftDesktop.readImage(record.localFilePath)
+  const imageBuffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(imageBuffer).set(bytes)
+  return new Blob([imageBuffer], { type: 'image/jpeg' })
+}
+
+function imageUnavailableHint(record: ImageRecord): string {
+  return record.localFilePath
+    ? `${record.fileName} · 原图路径不可用，可能已移动或磁盘未连接；请重新选择以关联`
+    : `${record.fileName} · 请按导入时相同方式重新选择文件或文件夹`
 }
 
 async function saveAnnotation(moveNext = false): Promise<void> {
@@ -556,17 +623,22 @@ async function runDetection(targets: ImageRecord[] = currentRecord.value ? [curr
     if (detectionCancelled.value) break
     while (detectionPaused.value && !detectionCancelled.value) await new Promise((resolve) => window.setTimeout(resolve, 200))
     if (detectionCancelled.value) break
-    const file = localFiles.get(record.id)
-    if (!file) {
+    if (!hasImageSource(record)) {
       failedDetectionIds.value.push(record.id)
       detectionProgress.value += 1
       continue
     }
     try {
+      const image = await loadImageBlob(record)
+      if (!image) {
+        failedDetectionIds.value.push(record.id)
+        detectionProgress.value += 1
+        continue
+      }
       const response = await fetch(`${detectorUrl.value.replace(/\/+$/, '')}/api/detect`, {
         method: 'POST',
         headers: { 'Content-Type': 'image/jpeg' },
-        body: file,
+        body: image,
       })
       if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`)
       const result = await response.json() as { detections?: ImageRecord['detections'] }
@@ -823,7 +895,7 @@ async function restoreBackup(event: Event): Promise<void> {
     projects.value = [project, ...projects.value.filter((item) => item.id !== project.id)]
     await openProject(project)
     await refreshProjectStats()
-    notify('项目备份已恢复。请重新选择影像以恢复预览和推理。')
+    notify('项目备份已恢复。请重新选择原始影像以恢复预览和推理；备份不包含本机路径。')
   } catch (error) {
     showError(`备份导入失败：${messageOf(error)}`)
   }
@@ -991,7 +1063,7 @@ const navItems: { key: View; label: string; symbol: string }[] = [
       </div>
 
       <div class="sidebar-bottom">
-        <div class="privacy-lock"><span>◈</span><div><b>本地优先</b><small>影像仅留在你的设备</small></div><i></i></div>
+        <div class="privacy-lock"><span>◈</span><div><b>本地优先</b><small>原图留在本机原位置</small></div><i></i></div>
         <div class="sidebar-version">WILD SIFT <span>v0.1 · MVP</span></div>
       </div>
     </aside>
@@ -1028,7 +1100,7 @@ const navItems: { key: View; label: string; symbol: string }[] = [
 
           <div class="privacy-banner">
             <div class="privacy-icon">◈</div>
-            <div><b>你的影像，不会离开你的设备。</b><span>图片文件不会上传到服务器，标注和项目元数据只保存在当前浏览器。请仍避免在公网演示站处理涉密影像。</span></div>
+            <div><b>原图默认留在本机。</b><span>桌面版保存本机路径，浏览器版只在当前浏览器保存项目元数据。运行检测时，影像会发送到审核区配置的推理服务。</span></div>
             <span class="privacy-badge">LOCAL FIRST</span>
           </div>
 
@@ -1163,7 +1235,7 @@ const navItems: { key: View; label: string; symbol: string }[] = [
               <div class="stage-topbar"><div><span class="stage-live-dot"></span>{{ currentRecord.cameraId || '相机未识别' }}<span class="stage-divider">/</span>{{ currentRecord.siteId || '位点未绑定' }}</div><div><span>{{ currentIndex + 1 }} <i>/</i> {{ filteredRecords.length }}</span><button title="上一张" :disabled="currentIndex === 0" @click="goToPrevious">←</button><button title="下一张" :disabled="currentIndex >= filteredRecords.length - 1" @click="goToNext">→</button><button class="delete-image-button" title="删除当前影像记录；不会删除原始文件" :disabled="busy" @click="deleteCurrentImage">删除影像</button></div></div>
               <div class="image-canvas">
                 <img v-if="currentFileUrl" :src="currentFileUrl" :alt="currentRecord.fileName" @load="updateImageAspectRatio" />
-                <div v-else class="image-placeholder"><div class="placeholder-landscape"><span class="placeholder-moon"></span><span class="placeholder-hill"></span><span class="placeholder-hill second-hill"></span><span class="placeholder-tree">♠</span><span class="placeholder-animal">⌁</span></div><div class="placeholder-caption"><span>影像预览不可用</span><small>{{ currentRecord.fileName }} · 请按导入时相同方式重新选择文件或文件夹</small><div class="placeholder-actions"><button :disabled="busy" @click.stop="imageInput?.click()">重新选择影像</button><button :disabled="busy" @click.stop="directoryInput?.click()">重新选择文件夹</button></div></div></div>
+                <div v-else class="image-placeholder"><div class="placeholder-landscape"><span class="placeholder-moon"></span><span class="placeholder-hill"></span><span class="placeholder-hill second-hill"></span><span class="placeholder-tree">♠</span><span class="placeholder-animal">⌁</span></div><div class="placeholder-caption"><span>影像预览不可用</span><small>{{ imageUnavailableHint(currentRecord) }}</small><div class="placeholder-actions"><button :disabled="busy" @click.stop="imageInput?.click()">重新选择影像</button><button :disabled="busy" @click.stop="directoryInput?.click()">重新选择文件夹</button></div></div></div>
                 <svg v-if="currentFileUrl && currentImageAspectRatio && currentRecord.detections.length" class="detection-overlay" :viewBox="`0 0 100 ${detectionOverlayHeight}`" preserveAspectRatio="xMidYMid meet">
                   <g v-for="(detection, index) in visibleDetections" :key="index">
                     <rect :x="detection.bbox[0] * 100" :y="detection.bbox[1] * detectionOverlayHeight" :width="(detection.bbox[2] - detection.bbox[0]) * 100" :height="(detection.bbox[3] - detection.bbox[1]) * detectionOverlayHeight" fill="rgba(116, 179, 126, .12)" stroke="#a8e1ae" stroke-width=".28" />
@@ -1203,7 +1275,7 @@ const navItems: { key: View; label: string; symbol: string }[] = [
                 <div class="form-section"><label class="field-label" for="notes">行为 / 调查备注 <span>可选</span></label><textarea id="notes" v-model="form.notes" rows="3" placeholder="记录行为、环境或其他观察…"></textarea></div>
                 <div class="form-section"><label class="field-label" for="annotator">标注人 <span>可选</span></label><input id="annotator" v-model="form.annotatedBy" placeholder="姓名或团队" /></div>
                 <div class="detection-box">
-                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small>{{ currentRecord.detections.length ? `${currentRecord.detections.length} 个候选框` : currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !localFiles.has(currentRecord.id)" @click="runDetection()">↻</button></div>
+                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small>{{ currentRecord.detections.length ? `${currentRecord.detections.length} 个候选框` : currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !hasImageSource(currentRecord)" @click="runDetection()">↻</button></div>
                   <div v-if="form.category === 'animal' && speciesPredictions.length" class="species-predictions">
                     <div v-for="(detection, index) in speciesPredictions" :key="index" class="species-prediction-row">
                       <div><b>{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>{{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
@@ -1268,7 +1340,7 @@ const navItems: { key: View; label: string; symbol: string }[] = [
 
     <div v-if="showProjectForm" class="modal-backdrop" @click.self="showProjectForm = false">
       <form class="project-modal" @submit.prevent="createProject">
-        <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> NEW SURVEY</div><h2>新建调查项目</h2><p>项目信息仅保存在当前浏览器。</p></div><button type="button" class="modal-close" aria-label="关闭" @click="showProjectForm = false">×</button></div>
+        <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> NEW SURVEY</div><h2>新建调查项目</h2><p>项目信息仅保存在本机。</p></div><button type="button" class="modal-close" aria-label="关闭" @click="showProjectForm = false">×</button></div>
         <label class="modal-field"><span>项目名称 <i>*</i></span><input v-model="projectForm.name" autofocus required placeholder="例如：2025 年秋季兽类监测" /></label>
         <div class="modal-field-row"><label class="modal-field"><span>调查负责人</span><input v-model="projectForm.lead" placeholder="姓名或团队" /></label><label class="modal-field year-field"><span>调查年份</span><input v-model.number="projectForm.year" type="number" min="1900" max="2200" /></label></div>
         <label class="modal-field"><span>调查区域</span><input v-model="projectForm.region" placeholder="保护区 / 样区名称" /></label>

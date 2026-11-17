@@ -214,13 +214,18 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
 }
 
 export async function exportBackup(project: Project, images: ImageRecord[]): Promise<void> {
+  const backupImages = images.map((image) => {
+    const backupImage = { ...image }
+    delete backupImage.localFilePath
+    return backupImage
+  })
   const payload = {
     format: 'wild-sift-project',
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     project,
-    images,
-    note: 'Original image files and browser file handles are not included.',
+    images: backupImages,
+    note: 'Original image files and local filesystem paths are not included.',
   }
   download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `${safeName(project.name)}-backup.json`)
 }

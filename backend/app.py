@@ -61,15 +61,29 @@ def load_adapter() -> tuple[Adapter | None, str]:
 adapter, model_version = load_adapter()
 
 app = FastAPI(title="Wild Sift local detector", version="0.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=os.environ.get(
-        "WILD_SIFT_ALLOWED_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
-    ).split(","),
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
+allowed_origins = os.environ.get(
+    "WILD_SIFT_ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173",
+).split(",")
+if os.environ.get("WILD_SIFT_ALLOW_PRIVATE_NETWORK", "").lower() == "true":
+    if "allow_private_network" not in inspect.signature(CORSMiddleware).parameters:
+        raise RuntimeError(
+            "The installed Starlette CORS middleware does not support private-network access."
+        )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+        allow_private_network=True,
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
 
 
 @app.get("/api/health")

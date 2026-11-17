@@ -60,6 +60,7 @@ export interface ImageRecord {
   projectId: string
   fileName: string
   filePath: string
+  localFilePath?: string
   captureTime?: string
   cameraId?: string
   siteId?: string

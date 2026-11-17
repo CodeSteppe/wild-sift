@@ -1,7 +1,12 @@
 node_modules/
+.DS_Store
 dist/
+release/
+electron-dist/
+.pyinstaller-work/
 .venv/
 .venv-detector/
+.venv-desktop/
 .python-detector/
 /backend/models/
 __pycache__/

@@ -100,13 +100,13 @@ export function parseSitesCsv(text: string): Site[] {
   })
 }
 
-export function makeImageRecord(file: File, projectId: string, relativePath?: string): ImageRecord {
-  const parsed = parseFilename(file.name)
+export function makeImageRecord(fileName: string, projectId: string, relativePath?: string): ImageRecord {
+  const parsed = parseFilename(fileName)
   return {
     id: crypto.randomUUID(),
     projectId,
-    fileName: file.name,
-    filePath: relativePath || file.webkitRelativePath || file.name,
+    fileName,
+    filePath: relativePath || fileName,
     captureTime: parsed.captureTime,
     cameraId: parsed.cameraId,
     detections: [],

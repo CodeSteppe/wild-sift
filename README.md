@@ -1,6 +1,6 @@
 # Wild Sift
 
-本地优先的红外相机影像分拣与标注工作台。图片在浏览器中读取；项目、位点、检测框、模型分类建议和人工标注保存在浏览器 IndexedDB，原始图片二进制不进入 IndexedDB，也不会由应用自动上传。
+本地优先的红外相机影像分拣与标注工作台。浏览器版在浏览器中读取图片；Electron 桌面版保存原始图片的本机路径，重新打开项目时可直接读取原图。项目、位点、检测框、模型分类建议和人工标注保存在本机 IndexedDB；应用不会自动上传图片。
 
 > 请勿在公网演示部署中处理涉密影像。演示项目使用合成元数据，不包含保护区实拍影像。
 
@@ -25,7 +25,7 @@ npm run preview
 ## 主要流程
 
 1. 新建调查项目，可从 CSV 导入位点清单。
-2. 选择 JPG/JPEG 文件或文件夹。使用文件夹选择器时，建议在离开页面前导出项目备份；重新打开时可再次选择文件以恢复预览。
+2. 选择 JPG/JPEG 文件或文件夹。浏览器版在刷新或重开后需要再次选择原图；Electron 版会记住所选文件的本机路径，原图未移动且磁盘可用时可直接恢复预览。
 3. 在影像审核区检查解析的文件名、相机编号和拍摄时间，填写判定、物种和位点。
 4. 可启动本机 SpeciesNet 服务检测动物、人员和车辆，并为动物提供物种分类建议；建议需要人工核验。
 5. 检查质控提示，导出 Camtrap DP、DwC-A、Excel 台账或项目备份。仅已人工复核的记录进入标准数据包；原始影像不会被导出。
@@ -64,11 +64,54 @@ py -3.12 -m venv .venv-detector
 
 也可使用自定义适配器：设置 `WILD_SIFT_ADAPTER=module:function` 后启动 Uvicorn。函数接收 `image_bytes`，返回归一化检测框列表，格式为 `[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "species_net_confidence": 0.93, "detector_confidence": 0.87}]`；可选添加 `species_prediction`（`label`、`confidence`，以及可选的 `scientific_name`、`taxon_rank` 和 `source`）。未配置适配器时，`/api/health` 显示未就绪，`/api/detect` 返回 503。
 
+## Electron 桌面版
+
+桌面版将 Vue 前端和本机推理服务打包为安装程序；安装后的使用者不需要另行配置 Node.js 或 Python。推理服务仅绑定 `127.0.0.1`，图片仍在本机处理。
+
+开发 Electron 界面可运行 `npm run electron:dev`；该命令使用本机 `127.0.0.1:5174`，不占用浏览器开发服务器的默认端口。
+
+Electron 版保存所选原图的绝对路径，不复制图片。原图仍在原位置、磁盘可用时，重启应用后会自动读取；如果文件被移动、改名或磁盘未连接，需要重新选择一次以更新路径。项目备份不会包含原图或本机路径。浏览器版已有项目迁移到桌面版时，需先导出项目备份，再导入桌面版并重新选择原图一次。
+
+桌面版首次启动本机推理服务时需要初始化模型和缓存，可能需要数分钟；应用窗口会先打开，服务就绪后即可检测。
+
+生成安装包需要在**目标操作系统**上构建；PyInstaller 的 Python 推理程序不能跨操作系统构建。构建机器需要 Node.js 20.19+ 或 22.12+、Python 3.12、模型文件以及构建依赖。模型文件位于被 Git 忽略的 `backend/models/`；按前述本地推理步骤下载模型后再打包。桌面安装包只带当前默认使用的 `backend/models/speciesnet/`，本机约 503 MB；不会再打包旧的 `backend/models/hub/` 缓存。安装包还会包含 Electron 和 Python/PyTorch 运行时。
+
+macOS / Linux：
+
+```sh
+npm install
+python3.12 -m venv .venv-desktop
+.venv-desktop/bin/python -m pip install -r backend/requirements-desktop.txt
+WILD_SIFT_ADAPTER=backend.speciesnet_adapter:detect \
+KAGGLEHUB_CACHE="$PWD/backend/models/speciesnet" \
+TORCH_HOME="$PWD/backend/models" \
+.venv-desktop/bin/python -c "import backend.speciesnet_adapter"
+PYTHON="$PWD/.venv-desktop/bin/python" npm run electron:dist
+```
+
+Windows PowerShell：
+
+```powershell
+npm install
+py -3.12 -m venv .venv-desktop
+.\.venv-desktop\Scripts\python.exe -m pip install -r backend\requirements-desktop.txt
+$env:WILD_SIFT_ADAPTER = 'backend.speciesnet_adapter:detect'
+$env:KAGGLEHUB_CACHE = (Join-Path (Get-Location).Path 'backend\models\speciesnet')
+$env:TORCH_HOME = (Join-Path (Get-Location).Path 'backend\models')
+.\.venv-desktop\Scripts\python.exe -c "import backend.speciesnet_adapter"
+$env:PYTHON = (Join-Path (Get-Location).Path '.venv-desktop\Scripts\python.exe')
+npm run electron:dist
+```
+
+安装包输出到 `release/`：macOS 为 DMG、Windows 为 NSIS 安装程序、Linux 为 AppImage。请分别在对应系统上运行构建命令。
+
+macOS / Windows 安装包当前未配置代码签名；向其他人分发前需配置签名和相应平台的发布流程。分发模型前也应确认并随包保留对应的第三方许可信息。
+
 ## 数据、导出与隐私
 
-- 项目数据使用 IndexedDB；照片不保存在数据库中。审核区可删除单张影像的本地记录、检测结果和标注，但不会删除原始图片文件。刷新后若预览不可用，可在占位提示中重新选择原始影像或文件夹；请使用导入时相同的选择方式和路径，已有记录会重新关联而不会重复新增。浏览器不会因保存本地路径而自动获得文件读取权限。
+- 项目数据使用本机 IndexedDB；照片文件不复制到数据库或应用目录。Electron 桌面版保存原图路径，源文件不可用时可重新选择文件或文件夹关联；删除单张影像或项目只会删除本机记录，不会删除原图。浏览器版不会因保存元数据而自动获得文件读取权限。
 - 地图为 MapLibre 本地坐标画布，不请求外部底图服务。
-- 浏览器使用 `localhost` 推理服务时，原图只发送到该本机服务；更改推理地址可能把影像发送到该地址，请仅填写可信的本机服务。
+- 浏览器使用 `localhost` 推理服务或 Electron 桌面版的内置推理服务时，原图只发送到本机服务；更改审核区的推理地址可能把影像发送到该地址，请仅填写可信的服务。
 - 导出包不含原图。DwC-A 使用内部文件名而非可访问的照片 URL。
 - MVP 导出字段映射仍需在正式提交前使用 Camtrap DP / GBIF IPT 官方校验器复核；GBIF 发布者须确认许可证、分类学与坐标基准。时间解析不擅自补充时区。
 
