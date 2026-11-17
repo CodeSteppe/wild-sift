@@ -19,6 +19,7 @@ const currentProject = ref<Project | null>(null)
 const records = ref<ImageRecord[]>([])
 const localFiles = new Map<string, File>()
 let previewRequest = 0
+const sidebarCollapsed = ref(false)
 const view = ref<View>('overview')
 const loading = ref(true)
 const busy = ref(false)
@@ -39,10 +40,19 @@ const imageInput = ref<HTMLInputElement | null>(null)
 const directoryInput = ref<HTMLInputElement | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
 const mapElement = ref<HTMLElement | null>(null)
+const imageCanvasElement = ref<HTMLDivElement | null>(null)
+const imageCanvasSize = ref({ width: 0, height: 0 })
 const fileVersion = ref(0)
 const currentFileUrl = ref('')
 const currentImageAspectRatio = ref<number | null>(null)
-const detectionOverlayHeight = computed(() => currentImageAspectRatio.value ? 100 / currentImageAspectRatio.value : 100)
+const detectionOverlayWidth = computed(() => {
+  const aspectRatio = currentImageAspectRatio.value
+  const { width, height } = imageCanvasSize.value
+  return aspectRatio && width > 0 && height > 0 ? Math.min(width, height * aspectRatio) : 100
+})
+const detectionOverlayHeight = computed(() => currentImageAspectRatio.value
+  ? detectionOverlayWidth.value / currentImageAspectRatio.value
+  : 100)
 const selectedSite = ref('')
 const detectorUrl = ref('http://127.0.0.1:8000')
 const speciesConfidenceThreshold = ref(0.65)
@@ -53,6 +63,7 @@ const detectionCancelled = ref(false)
 const failedDetectionIds = ref<string[]>([])
 const projectStats = ref<Record<string, { images: number; reviewed: number }>>({})
 let map: MapLibreMap | null = null
+let imageCanvasResizeObserver: ResizeObserver | null = null
 let noticeTimer = 0
 
 const projectForm = reactive({
@@ -221,6 +232,11 @@ watch([filterMode, query, cameraFilter, siteFilter, speciesFilter, startDateFilt
   currentIndex.value = 0
 })
 
+watch(imageCanvasElement, (element) => {
+  imageCanvasResizeObserver?.disconnect()
+  if (element) imageCanvasResizeObserver?.observe(element)
+}, { flush: 'post' })
+
 watch([view, currentProject], async () => {
   if (view.value !== 'map') {
     map?.remove()
@@ -237,6 +253,8 @@ watch(mapSites, (sites) => {
 }, { deep: true })
 
 onMounted(async () => {
+  imageCanvasResizeObserver = new ResizeObserver(() => updateImageCanvasSize())
+  if (imageCanvasElement.value) imageCanvasResizeObserver.observe(imageCanvasElement.value)
   if (window.wildSiftDesktop) {
     try {
       detectorUrl.value = await window.wildSiftDesktop.getDetectorUrl()
@@ -257,6 +275,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
+  imageCanvasResizeObserver?.disconnect()
+  imageCanvasResizeObserver = null
   map?.remove()
   if (currentFileUrl.value) URL.revokeObjectURL(currentFileUrl.value)
   window.clearTimeout(noticeTimer)
@@ -751,6 +771,13 @@ function updateImageAspectRatio(event: Event): void {
   const image = event.currentTarget
   if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) return
   currentImageAspectRatio.value = image.naturalWidth / image.naturalHeight
+  updateImageCanvasSize()
+}
+
+function updateImageCanvasSize(): void {
+  const bounds = imageCanvasElement.value?.getBoundingClientRect()
+  if (!bounds) return
+  imageCanvasSize.value = { width: bounds.width, height: bounds.height }
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -904,7 +931,11 @@ async function restoreBackup(event: Event): Promise<void> {
 
 async function createMap(): Promise<void> {
   if (!mapElement.value || map) return
-  const maplibregl = await import('maplibre-gl')
+  const [maplibregl, worker] = await Promise.all([
+    import('maplibre-gl'),
+    import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
+  ])
+  maplibregl.setWorkerUrl(worker.default)
   const center = currentProject.value?.sites[0]
   try {
     map = new maplibregl.Map({
@@ -1026,15 +1057,22 @@ const navItems: { key: View; label: string; symbol: string }[] = [
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <aside class="sidebar">
-      <a class="brand" href="#" @click.prevent="currentProject = null; view = 'overview'">
+      <a class="brand" href="#" aria-label="Wild Sift" @click.prevent="currentProject = null; view = 'overview'">
         <img class="brand-mark" src="../assets/wild-sift.png" alt="" />
         <span><b>Wild Sift</b><small>CAMERA TRAP WORKSPACE</small></span>
       </a>
+      <button
+        class="sidebar-toggle"
+        :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+        :aria-expanded="!sidebarCollapsed"
+        :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+        @click="sidebarCollapsed = !sidebarCollapsed"
+      ><span aria-hidden="true">{{ sidebarCollapsed ? '›' : '‹' }}</span></button>
 
       <div class="sidebar-label">工作空间</div>
-      <button class="project-switcher" @click="currentProject = null; view = 'overview'">
+      <button class="project-switcher" :aria-label="currentProject?.name || '所有项目'" :title="sidebarCollapsed ? currentProject?.name || '所有项目' : undefined" @click="currentProject = null; view = 'overview'">
         <span class="project-avatar">{{ currentProject?.name?.slice(0, 1) || 'W' }}</span>
         <span class="project-switcher-text"><b>{{ currentProject?.name || '所有项目' }}</b><small>{{ currentProject ? currentProject.region || '本地项目' : `${projects.length} 个本地项目` }}</small></span>
         <span class="chevron">⌄</span>
@@ -1043,7 +1081,7 @@ const navItems: { key: View; label: string; symbol: string }[] = [
       <template v-if="currentProject">
         <div class="sidebar-label nav-caption">项目工作流</div>
         <nav class="main-nav" aria-label="项目工作流">
-          <button v-for="item in navItems" :key="item.key" :class="{ active: view === item.key }" @click="view = item.key">
+          <button v-for="item in navItems" :key="item.key" :class="{ active: view === item.key }" :aria-label="item.label" :title="sidebarCollapsed ? item.label : undefined" @click="view = item.key">
             <span class="nav-symbol">{{ item.symbol }}</span><span>{{ item.label }}</span>
             <span v-if="item.key === 'review' && pendingRecords" class="nav-count">{{ pendingRecords }}</span>
           </button>
@@ -1233,13 +1271,13 @@ const navItems: { key: View; label: string; symbol: string }[] = [
           <div v-if="currentRecord" class="review-layout">
             <section class="image-stage">
               <div class="stage-topbar"><div><span class="stage-live-dot"></span>{{ currentRecord.cameraId || '相机未识别' }}<span class="stage-divider">/</span>{{ currentRecord.siteId || '位点未绑定' }}</div><div><span>{{ currentIndex + 1 }} <i>/</i> {{ filteredRecords.length }}</span><button title="上一张" :disabled="currentIndex === 0" @click="goToPrevious">←</button><button title="下一张" :disabled="currentIndex >= filteredRecords.length - 1" @click="goToNext">→</button><button class="delete-image-button" title="删除当前影像记录；不会删除原始文件" :disabled="busy" @click="deleteCurrentImage">删除影像</button></div></div>
-              <div class="image-canvas">
+              <div ref="imageCanvasElement" class="image-canvas">
                 <img v-if="currentFileUrl" :src="currentFileUrl" :alt="currentRecord.fileName" @load="updateImageAspectRatio" />
                 <div v-else class="image-placeholder"><div class="placeholder-landscape"><span class="placeholder-moon"></span><span class="placeholder-hill"></span><span class="placeholder-hill second-hill"></span><span class="placeholder-tree">♠</span><span class="placeholder-animal">⌁</span></div><div class="placeholder-caption"><span>影像预览不可用</span><small>{{ imageUnavailableHint(currentRecord) }}</small><div class="placeholder-actions"><button :disabled="busy" @click.stop="imageInput?.click()">重新选择影像</button><button :disabled="busy" @click.stop="directoryInput?.click()">重新选择文件夹</button></div></div></div>
-                <svg v-if="currentFileUrl && currentImageAspectRatio && currentRecord.detections.length" class="detection-overlay" :viewBox="`0 0 100 ${detectionOverlayHeight}`" preserveAspectRatio="xMidYMid meet">
+                <svg v-if="currentFileUrl && currentImageAspectRatio && currentRecord.detections.length" class="detection-overlay" :viewBox="`0 0 ${detectionOverlayWidth} ${detectionOverlayHeight}`" preserveAspectRatio="xMidYMid meet">
                   <g v-for="(detection, index) in visibleDetections" :key="index">
-                    <rect :x="detection.bbox[0] * 100" :y="detection.bbox[1] * detectionOverlayHeight" :width="(detection.bbox[2] - detection.bbox[0]) * 100" :height="(detection.bbox[3] - detection.bbox[1]) * detectionOverlayHeight" fill="rgba(116, 179, 126, .12)" stroke="#a8e1ae" stroke-width=".28" />
-                    <text :x="detection.bbox[0] * 100" :y="Math.max(detection.bbox[1] * detectionOverlayHeight - 1, 4)" class="bbox-label">{{ detectionOverlayLabel(detection) }}</text>
+                    <rect :x="detection.bbox[0] * detectionOverlayWidth" :y="detection.bbox[1] * detectionOverlayHeight" :width="(detection.bbox[2] - detection.bbox[0]) * detectionOverlayWidth" :height="(detection.bbox[3] - detection.bbox[1]) * detectionOverlayHeight" fill="none" stroke="#a8e1ae" stroke-width="2" />
+                    <text :x="detection.bbox[0] * detectionOverlayWidth" :y="Math.max(detection.bbox[1] * detectionOverlayHeight - 6, 12)" class="bbox-label">{{ detectionOverlayLabel(detection) }}</text>
                   </g>
                 </svg>
                 <span class="stage-counter">{{ currentRecord.detections.length }} 个检测框</span>
