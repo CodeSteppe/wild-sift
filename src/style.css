@@ -24,7 +24,7 @@ button:disabled { cursor: not-allowed !important; opacity: .48; }
 .app-shell { display: flex; min-height: 100vh; }
 .sidebar { width: 252px; min-width: 252px; height: 100vh; position: sticky; top: 0; display: flex; flex-direction: column; padding: 27px 17px 18px; color: #e9eee9; background: #263a30; }
 .brand { display: flex; align-items: center; gap: 11px; margin: 0 4px 39px; color: #fff; text-decoration: none; }
-.brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px 12px 12px 4px; background: #c3d6b7; color: #294536; font: 800 24px/1 'Manrope', sans-serif; transform: rotate(-3deg); }
+.brand-mark { width: 36px; height: 36px; display: block; flex: 0 0 auto; object-fit: cover; }
 .brand b { display: block; font: 700 18px/1.1 'Manrope', sans-serif; letter-spacing: -.5px; }
 .brand small { display: block; margin-top: 5px; color: #9baa9e; font-size: 8px; letter-spacing: 1.45px; }
 .sidebar-label { padding: 0 9px; color: #91a096; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; }

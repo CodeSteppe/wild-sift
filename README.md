@@ -105,6 +105,8 @@ npm run electron:dist
 
 安装包输出到 `release/`：macOS 为 DMG、Windows 为 NSIS 安装程序、Linux 为 AppImage。请分别在对应系统上运行构建命令。
 
+桌面安装包使用裁剪后的应用图标：macOS `.icns`、Windows `.ico` 和 Linux `.png`，源图保存在 `assets/`。
+
 macOS / Windows 安装包当前未配置代码签名；向其他人分发前需配置签名和相应平台的发布流程。分发模型前也应确认并随包保留对应的第三方许可信息。
 
 ## 数据、导出与隐私

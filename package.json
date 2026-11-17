@@ -55,13 +55,16 @@
       }
     ],
     "mac": {
+      "icon": "assets/wild-sift.icns",
       "target": "dmg",
       "category": "public.app-category.utilities"
     },
     "win": {
+      "icon": "assets/wild-sift.ico",
       "target": "nsis"
     },
     "linux": {
+      "icon": "assets/wild-sift.png",
       "target": "AppImage",
       "category": "Utility"
     }

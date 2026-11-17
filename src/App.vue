@@ -1029,8 +1029,8 @@ const navItems: { key: View; label: string; symbol: string }[] = [
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#" @click.prevent="currentProject = null; view = 'overview'">
-        <span class="brand-mark">w</span>
-        <span><b>wild sift</b><small>CAMERA TRAP WORKSPACE</small></span>
+        <img class="brand-mark" src="../assets/wild-sift.png" alt="" />
+        <span><b>Wild Sift</b><small>CAMERA TRAP WORKSPACE</small></span>
       </a>
 
       <div class="sidebar-label">工作空间</div>
