@@ -438,6 +438,24 @@ async function loadSiteList(event: Event): Promise<void> {
   ;(event.target as HTMLInputElement).value = ''
 }
 
+async function downloadSiteCsvSample(): Promise<void> {
+  const contents = [
+    'siteId,siteName,lon,lat,habitat,deploymentStart,deploymentEnd',
+    'SAMPLE-01,示例位点01,104.1000,30.7000,林缘,2025-07-12T08:00:00+08:00,2025-08-12T08:00:00+08:00',
+    'SAMPLE-02,示例位点02,104.1200,30.7100,溪流旁,2025-07-12T08:00:00+08:00,2025-08-12T08:00:00+08:00',
+  ].join('\r\n')
+  try {
+    const { download } = await import('./exports')
+    download(
+      new Blob(['\uFEFF', contents], { type: 'text/csv;charset=utf-8' }),
+      'wild-sift-site-sample.csv',
+    )
+    notify('已下载位点 CSV 样例；请替换示例坐标和布设时间后再导入。')
+  } catch (error) {
+    showError(`下载位点 CSV 样例失败：${messageOf(error)}`)
+  }
+}
+
 async function onFilesSelected(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   await importImages(Array.from(input.files ?? []))
@@ -1163,10 +1181,10 @@ async function loadDefaultPMTiles(): Promise<void> {
   defaultPMTilesAttempted = true
   defaultPMTilesLoading.value = true
   try {
-    const url = new URL(`${import.meta.env.BASE_URL}default-world.pmtiles`, window.location.href)
+    const url = new URL(`${import.meta.env.BASE_URL}default-china.pmtiles`, window.location.href)
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${url.pathname}`)
-    const file = new File([await response.blob()], 'default-world.pmtiles', { type: 'application/octet-stream' })
+    const file = new File([await response.blob()], 'default-china.pmtiles', { type: 'application/octet-stream' })
     activatePMTilesMap(await inspectPMTilesFile(file, true))
   } catch (error) {
     defaultPMTilesAttempted = false
@@ -1223,6 +1241,10 @@ async function createMap(): Promise<void> {
         && site.lat >= localMapCenter.minLat
         && site.lat <= localMapCenter.maxLat
     })
+    const defaultMapHeader = localPMTilesMap.value?.isDefault ? localPMTilesMap.value.header : null
+    const requestedZoom = projectSite
+      ? Math.min(7, localMapCenter?.maxZoom ?? 7)
+      : localMapCenter?.centerZoom ?? 4
     const style = await createMapStyle()
     if (!mapElement.value || map) return
     map = new maplibregl.Map({
@@ -1233,10 +1255,11 @@ async function createMap(): Promise<void> {
         : localMapCenter
           ? [localMapCenter.centerLon, localMapCenter.centerLat]
           : [104.1, 30.7],
-      zoom: projectSite
-        ? Math.min(7, localMapCenter?.maxZoom ?? 7)
-        : localMapCenter?.centerZoom ?? 4,
-      maxZoom: localPMTilesMap.value?.isDefault ? DEFAULT_MAP_MAX_ZOOM : undefined,
+      zoom: defaultMapHeader
+        ? Math.min(defaultMapHeader.maxZoom, Math.max(defaultMapHeader.minZoom, requestedZoom))
+        : requestedZoom,
+      minZoom: defaultMapHeader?.minZoom,
+      maxZoom: defaultMapHeader ? DEFAULT_MAP_MAX_ZOOM : undefined,
       attributionControl: false,
     })
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
@@ -1627,6 +1650,7 @@ const navItems: { key: View; label: string; symbol: string }[] = [
             <div class="map-actions">
               <button class="button button-outline" :disabled="defaultPMTilesLoading" @click="mapFileInput?.click()">{{ defaultPMTilesLoading ? '加载默认地图…' : localPMTilesMap ? '更换本地地图' : '加载本地 PMTiles' }}</button>
               <button v-if="localPMTilesMap" class="button button-text" @click="clearLocalMap">卸载底图</button>
+              <button class="button button-outline" @click="downloadSiteCsvSample">下载位点 CSV 样例</button>
               <button class="button button-outline" @click="siteFileInput?.click()">＋ 导入位点 CSV</button>
               <input ref="mapFileInput" class="visually-hidden" type="file" accept=".pmtiles,application/octet-stream" @change="loadLocalMap" />
               <input ref="siteFileInput" class="visually-hidden" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" @change="loadSiteList" />
@@ -1644,14 +1668,14 @@ const navItems: { key: View; label: string; symbol: string }[] = [
               <div v-else class="site-list-empty"><span>⌖</span><p>导入位点 CSV<br />开始查看空间分布</p></div>
               <div class="map-note">
                 <template v-if="localPMTilesMap">
-                  <b>{{ localPMTilesMap.isDefault ? `内置全球概览（PMTiles，缩放 ${localPMTilesMap.header.minZoom}–${localPMTilesMap.header.maxZoom}）` : localPMTilesMap.fileName }}</b>
+                  <b>{{ localPMTilesMap.isDefault ? `内置中国及港澳台离线地图（PMTiles，zoom ${localPMTilesMap.header.minZoom}–${localPMTilesMap.header.maxZoom}）` : localPMTilesMap.fileName }}</b>
                   <span>{{ localPMTilesMap.attribution }}</span>
-                  <span v-if="localPMTilesMap.isDefault">底图数据覆盖 zoom 0–6，视图可继续放大到 16；zoom 6 以上只放大已有瓦片，不会增加地图细节。</span>
+                  <span v-if="localPMTilesMap.isDefault">底图按中国大陆、香港、澳门及台湾区域裁切，瓦片覆盖 zoom {{ localPMTilesMap.header.minZoom }}–{{ localPMTilesMap.header.maxZoom }}；地图视图可放大至 zoom {{ DEFAULT_MAP_MAX_ZOOM }}，超过瓦片上限只放大已有瓦片，不会增加地图细节。</span>
                   <span v-else>仅在本机会话读取，不上传；刷新或重启后需重新选择。</span>
                   <span v-if="localPMTilesMap.isProtomapsBasemap">地名标签使用随应用提供的离线字形，不请求在线字体。</span>
                   <span v-else-if="localPMTilesMap.vectorLayerIds.length">此 MVT 文件已显示通用矢量图层；非 Protomaps 图层暂不自动绘制文字标签。</span>
                 </template>
-                <span v-else-if="defaultPMTilesLoading">正在加载内置全球离线底图…</span>
+                <span v-else-if="defaultPMTilesLoading">正在加载内置中国离线底图…</span>
                 <template v-else>位点坐标不会发送给在线地图服务。可加载本地 PMTiles 底图；未加载时显示本地坐标画布。</template>
               </div>
             </aside>

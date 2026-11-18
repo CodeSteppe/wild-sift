@@ -70,7 +70,7 @@ export function parseSitesCsv(text: string): Site[] {
   const rows = text.split(/\r?\n/).filter((line) => line.trim())
   if (rows.length < 2) return []
   const delimiter = rows[0].includes('\t') ? '\t' : ','
-  const headers = rows[0].split(delimiter).map((value) => value.trim().toLowerCase())
+  const headers = rows[0].split(delimiter).map((value) => value.replace(/^\uFEFF/, '').trim().toLowerCase())
   const find = (keys: string[]) => headers.findIndex((header) => keys.includes(header))
   const idIndex = find(['siteid', 'site_id', '位点id', '位点编号', 'id'])
   const nameIndex = find(['sitename', 'site_name', '位点名称', '名称'])
