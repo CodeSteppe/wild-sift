@@ -1,6 +1,6 @@
-import type { Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import { parseProjectBackup } from '../backup'
-import { deleteProject, importProject, listImages, listProjects } from '../db'
+import { deleteProjects, importProject, listImages, listProjects } from '../db'
 import { messageOf } from '../errorMessage'
 import { parseSitesCsv } from '../parsing'
 import type { ProjectFormState, ProjectStats, WorkspaceView } from '../appTypes'
@@ -17,6 +17,7 @@ interface UseProjectActionsOptions {
   projectForm: ProjectFormState
   persistProject: (project: Project) => Promise<boolean>
   resetReviewState: () => void
+  forgetImageSources: (imageIds: string[]) => void
   notify: (message: string) => void
   showError: (message: string) => void
 }
@@ -32,9 +33,12 @@ export function useProjectActions({
   projectForm,
   persistProject,
   resetReviewState,
+  forgetImageSources,
   notify,
   showError,
 }: UseProjectActionsOptions) {
+  const selectedProjectIds = ref<string[]>([])
+
   async function refreshProjectStats(): Promise<void> {
     const entries = await Promise.all(projects.value.map(async (project) => {
       const images = await listImages(project.id)
@@ -55,6 +59,7 @@ export function useProjectActions({
   }
 
   async function openProject(project: Project): Promise<void> {
+    selectedProjectIds.value = []
     currentProject.value = project
     records.value = await listImages(project.id)
     resetReviewState()
@@ -142,17 +147,60 @@ export function useProjectActions({
   async function deleteCurrentProject(): Promise<void> {
     const project = currentProject.value
     if (!project || !window.confirm(`确定删除项目「${project.name}」及其全部本地元数据吗？原始影像文件不会被删除。`)) return
+    let deletedImageIds: string[]
     try {
-      await deleteProject(project.id)
+      deletedImageIds = await deleteProjects([project.id])
     } catch (error) {
       showError(`删除项目失败：${messageOf(error)}`)
       return
     }
+    forgetImageSources(deletedImageIds)
     projects.value = projects.value.filter((item) => item.id !== project.id)
     currentProject.value = null
     records.value = []
     view.value = 'overview'
     notify('项目及其本地元数据已删除。')
+  }
+
+  function toggleProjectSelection(projectId: string): void {
+    selectedProjectIds.value = selectedProjectIds.value.includes(projectId)
+      ? selectedProjectIds.value.filter((id) => id !== projectId)
+      : [...selectedProjectIds.value, projectId]
+  }
+
+  function toggleAllProjectSelection(): void {
+    const allSelected = projects.value.length > 0
+      && projects.value.every((project) => selectedProjectIds.value.includes(project.id))
+    selectedProjectIds.value = allSelected ? [] : projects.value.map((project) => project.id)
+  }
+
+  async function deleteSelectedProjects(): Promise<void> {
+    const projectIds = [...new Set(selectedProjectIds.value)]
+      .filter((id) => projects.value.some((project) => project.id === id))
+    if (!projectIds.length) return
+    if (!window.confirm(`确定删除所选 ${projectIds.length} 个项目及其全部本地元数据吗？原始影像文件不会被删除。此操作无法撤销。`)) return
+
+    let deletedImageIds: string[]
+    try {
+      deletedImageIds = await deleteProjects(projectIds)
+    } catch (error) {
+      showError(`批量删除项目失败：${messageOf(error)}`)
+      return
+    }
+
+    forgetImageSources(deletedImageIds)
+    const deletedIds = new Set(projectIds)
+    projects.value = projects.value.filter((project) => !deletedIds.has(project.id))
+    projectStats.value = Object.fromEntries(
+      Object.entries(projectStats.value).filter(([projectId]) => !deletedIds.has(projectId)),
+    )
+    if (currentProject.value && deletedIds.has(currentProject.value.id)) {
+      currentProject.value = null
+      records.value = []
+      view.value = 'overview'
+    }
+    selectedProjectIds.value = []
+    notify(`已删除 ${projectIds.length} 个项目及其本地元数据；原始影像文件未删除。`)
   }
 
   async function loadDemoProject(): Promise<void> {
@@ -244,6 +292,7 @@ export function useProjectActions({
 
   return {
     createProject,
+    deleteSelectedProjects,
     deleteCurrentProject,
     downloadSiteCsvSample,
     exportSafely,
@@ -253,5 +302,8 @@ export function useProjectActions({
     openProject,
     refreshProjectStats,
     restoreBackup,
+    selectedProjectIds,
+    toggleAllProjectSelection,
+    toggleProjectSelection,
   }
 }

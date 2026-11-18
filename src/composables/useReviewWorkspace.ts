@@ -199,6 +199,12 @@ export function useReviewWorkspace({
     endDateFilter.value = ''
   }
 
+  function forgetImageSources(imageIds: string[]): void {
+    const deletedIds = new Set(imageIds)
+    for (const imageId of deletedIds) localFiles.delete(imageId)
+    failedDetectionIds.value = failedDetectionIds.value.filter((imageId) => !deletedIds.has(imageId))
+  }
+
   async function onFilesSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement
     await importImages(Array.from(input.files ?? []))
@@ -657,6 +663,7 @@ export function useReviewWorkspace({
     deleteCurrentImage,
     directoryInput,
     failedDetectionIds,
+    forgetImageSources,
     filterMode,
     filteredRecords,
     form,

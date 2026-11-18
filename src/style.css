@@ -111,12 +111,23 @@ h1 em { color: #638369; font-style: normal; }
 .section-heading h2 span, .site-list-heading h2 span { margin-left: 5px; color: #a3aca5; font: 500 11px 'DM Sans', sans-serif; }
 .text-button { padding: 4px 0; border: 0; background: none; color: #5b7a61; font-size: 11px; font-weight: 600; cursor: pointer; }
 .text-button:hover { color: #304f38; }
+.project-list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.project-list-actions .danger-text { color: #a96e61; }
+.project-list-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.project-list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.project-list-actions .danger-text { color: #a96e61; }
+.project-list-actions button:disabled { opacity: .45; cursor: not-allowed; }
 .project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
 .project-card { min-width: 0; position: relative; border: 1px solid #e6ebe4; border-radius: 10px; background: white; transition: box-shadow .18s, transform .18s; }
 .project-card:hover { transform: translateY(-2px); box-shadow: 0 10px 30px #2137290d; }
 .project-card-featured { border-color: #d3dfd1; }
+.project-card-selected { border-color: #6f9877; box-shadow: 0 0 0 2px #e6f0e5; }
+.project-select-control { position: absolute; z-index: 2; top: 24px; left: 14px; width: 18px; height: 18px; display: grid; place-items: center; }
+.project-select-control input { width: 16px; height: 16px; margin: 0; accent-color: #37634d; cursor: pointer; }
+.project-select-control { position: absolute; z-index: 2; top: 24px; left: 14px; width: 18px; height: 18px; display: grid; place-items: center; }
+.project-select-control input { width: 16px; height: 16px; margin: 0; accent-color: #37634d; cursor: pointer; }
 .card-open { width: 100%; display: block; position: relative; padding: 16px 16px 14px; border: 0; border-radius: inherit; background: transparent; text-align: left; cursor: pointer; }
-.project-card-top { display: flex; align-items: flex-start; justify-content: space-between; }
+.project-card-top { display: flex; align-items: flex-start; justify-content: space-between; padding-left: 24px; }
 .project-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #e6eddf; color: #4a694d; font-weight: 700; }
 .palette-1 { background: #e8e7d8; color: #897a49; }
 .palette-2 { background: #e4e9e9; color: #58797c; }

@@ -112,6 +112,7 @@ const {
   goToNext,
   goToPrevious,
   goToRecord,
+  forgetImageSources,
   hasImageSource,
   imageCanvasElement,
   imageInput,
@@ -146,11 +147,13 @@ const projectActions = useProjectActions({
   projectForm,
   persistProject,
   resetReviewState: review.resetReviewState,
+  forgetImageSources,
   notify,
   showError,
 })
 const {
   createProject,
+  deleteSelectedProjects,
   deleteCurrentProject,
   downloadSiteCsvSample,
   exportSafely,
@@ -158,6 +161,9 @@ const {
   loadSiteList,
   openProject,
   restoreBackup,
+  selectedProjectIds,
+  toggleAllProjectSelection,
+  toggleProjectSelection,
 } = projectActions
 
 const mapSites = computed(() => (currentProject.value?.sites ?? []).map((site) => ({
@@ -317,6 +323,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             </div>
             <div class="hero-actions">
               <button class="button button-primary" @click="showProjectForm = true"><span>＋</span> 新建项目</button>
+              <button class="button button-outline" @click="backupInput?.click()">导入项目备份 <span>↥</span></button>
               <button class="button button-outline" @click="loadDemoProject">浏览演示数据 <span>↗</span></button>
             </div>
           </div>
@@ -329,11 +336,26 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
 
           <div class="section-heading">
             <div><div class="eyebrow muted-eyebrow">调查档案</div><h2>最近的项目 <span>{{ projects.length }}</span></h2></div>
-            <button class="text-button" @click="backupInput?.click()">导入项目备份 <span>↗</span></button>
+            <div v-if="projects.length" class="project-list-actions">
+              <button class="text-button" @click="toggleAllProjectSelection">
+                {{ selectedProjectIds.length === projects.length ? '取消全选' : '全选项目' }}
+              </button>
+              <button class="text-button danger-text" :disabled="!selectedProjectIds.length" @click="deleteSelectedProjects">
+                删除所选 <span v-if="selectedProjectIds.length">({{ selectedProjectIds.length }})</span>
+              </button>
+            </div>
           </div>
 
           <div v-if="projects.length" class="project-grid">
-            <article v-for="(project, index) in projects" :key="project.id" class="project-card" :class="{ 'project-card-featured': index === 0 }">
+            <article v-for="(project, index) in projects" :key="project.id" class="project-card" :class="{ 'project-card-featured': index === 0, 'project-card-selected': selectedProjectIds.includes(project.id) }">
+              <label class="project-select-control">
+                <input
+                  type="checkbox"
+                  :checked="selectedProjectIds.includes(project.id)"
+                  :aria-label="`选择项目 ${project.name}`"
+                  @change="toggleProjectSelection(project.id)"
+                />
+              </label>
               <button class="card-open" :aria-label="`打开 ${project.name}`" @click="openProject(project)">
                 <div class="project-card-top">
                   <div class="project-icon" :class="`palette-${index % 4}`">{{ project.name.slice(0, 1) }}</div>

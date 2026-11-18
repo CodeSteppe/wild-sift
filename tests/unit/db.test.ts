@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { importProject, listImages } from '../../src/db'
+import { deleteProjects, importProject, listImages, listProjects } from '../../src/db'
 import type { ImageRecord, Project } from '../../src/types'
 
 function makeProject(id: string): Project {
@@ -47,5 +47,24 @@ describe('importProject', () => {
   it('rejects image records belonging to another project', async () => {
     await expect(importProject(makeProject('project-1'), [makeImage('foreign', 'project-2')]))
       .rejects.toThrow('All images must belong to the imported project.')
+  })
+
+  it('deletes selected projects and their images without affecting other projects', async () => {
+    const first = makeProject('batch-first')
+    const second = makeProject('batch-second')
+    const keep = makeProject('batch-keep')
+    await importProject(first, [makeImage('batch-image-first', first.id)])
+    await importProject(second, [makeImage('batch-image-second', second.id)])
+    await importProject(keep, [makeImage('batch-image-keep', keep.id)])
+
+    await deleteProjects([first.id, second.id, first.id])
+
+    const remainingProjectIds = (await listProjects()).map((project) => project.id)
+    expect(remainingProjectIds).not.toContain(first.id)
+    expect(remainingProjectIds).not.toContain(second.id)
+    expect(remainingProjectIds).toContain(keep.id)
+    expect(await listImages(first.id)).toEqual([])
+    expect(await listImages(second.id)).toEqual([])
+    expect((await listImages(keep.id)).map((image) => image.id)).toEqual(['batch-image-keep'])
   })
 })

@@ -30,6 +30,9 @@ async function parseXml(page: Page, source: string): Promise<{ errors: number; r
 test('creates a project and exercises the map control toolbar', async ({ page }) => {
   await page.route('**/default-china.pmtiles', (route) => route.abort())
   await page.goto('/')
+  const heroActions = page.locator('.welcome-row .hero-actions')
+  await expect(heroActions.getByRole('button', { name: /新建项目/ })).toBeVisible()
+  await expect(heroActions.getByRole('button', { name: /导入项目备份/ })).toBeVisible()
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
   await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('E2E Survey')
   const yearField = page.locator('.project-modal input[type="number"]')
