@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { createProjectBackup, parseProjectBackup } from '../../src/backup'
+import type { ImageRecord, Project } from '../../src/types'
+
+const project: Project = {
+  id: 'project-1',
+  name: 'Survey',
+  lead: '',
+  year: 2025,
+  region: '',
+  notes: '',
+  createdAt: '2025-01-01T00:00:00Z',
+  sites: [],
+}
+
+const image: ImageRecord = {
+  id: 'image-1',
+  projectId: project.id,
+  fileName: 'CAM01.JPG',
+  filePath: 'CAM01.JPG',
+  localFilePath: '/private/images/CAM01.JPG',
+  detections: [{
+    bbox: [0.1, 0.2, 0.8, 0.9],
+    category: 'animal',
+    speciesNetConfidence: 0.9,
+    speciesPrediction: {
+      label: 'leopard cat',
+      confidence: 0.9,
+      source: 'classifier',
+    },
+  }],
+  annotation: {
+    verified: true,
+    isFalseTrigger: false,
+    category: 'animal',
+    annotatedBy: 'Reviewer',
+    annotatedAt: '2025-07-12T08:00:00Z',
+  },
+  status: 'reviewed',
+  importedAt: '2025-07-12T08:00:00Z',
+}
+
+describe('project backup schema', () => {
+  it('round-trips valid data without local filesystem paths', () => {
+    const backup = createProjectBackup(project, [image])
+    const expectedImage = { ...image }
+    delete expectedImage.localFilePath
+    expect(backup.images[0]).not.toHaveProperty('localFilePath')
+    expect(parseProjectBackup(JSON.stringify(backup))).toEqual({
+      project,
+      images: [expectedImage],
+    })
+  })
+
+  it('rejects records whose project ID does not match the backup project', () => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      images: [{ ...image, projectId: 'another-project' }],
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+  })
+
+  it('rejects detections with non-normalized bounding boxes', () => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      images: [{
+        ...image,
+        detections: [{ bbox: [0, 0, 1.2, 1], category: 'animal' }],
+      }],
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+  })
+})

@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { createProjectBackup } from './backup'
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset } from './parsing'
 import type { ImageRecord, Project } from './types'
 
@@ -70,24 +71,44 @@ export async function exportWorkbook(project: Project, images: ImageRecord[]): P
 
 export async function exportCamtrap(project: Project, images: ImageRecord[]): Promise<void> {
   const rows = getVerifiedRows(project, images)
+  const media = rows.map(({ image, site }) => ({
+    mediaID: image.id,
+    deploymentID: site?.siteId || image.siteId || '',
+    captureMethod: 'activityDetection',
+    timestamp: camtrapTimestamp(image.captureTime, project.timezoneOffset),
+    filePath: image.filePath.replaceAll('\\', '/').replace(/^\/+/, ''),
+    filePublic: false,
+    fileName: image.fileName,
+    fileMediatype: 'image/jpeg',
+    exifData: '',
+    favorite: '',
+    mediaComments: '',
+  }))
   const deployments = project.sites.map((site) => ({
     deploymentID: site.siteId,
     locationID: site.siteId,
     locationName: site.siteName,
     latitude: site.lat,
     longitude: site.lon,
+    coordinateUncertainty: '',
     deploymentStart: camtrapTimestamp(site.deploymentStart, project.timezoneOffset),
     deploymentEnd: camtrapTimestamp(site.deploymentEnd, project.timezoneOffset),
+    setupBy: '',
+    cameraID: '',
+    cameraModel: '',
+    cameraDelay: '',
+    cameraHeight: '',
+    cameraDepth: '',
+    cameraTilt: '',
+    cameraHeading: '',
+    detectionDistance: '',
+    timestampIssues: media.some((item) => item.deploymentID === site.siteId && !item.timestamp),
+    baitUse: '',
+    featureType: '',
     habitat: site.habitat || '',
-  }))
-  const media = rows.map(({ image, site }) => ({
-    mediaID: image.id,
-    deploymentID: site?.siteId || image.siteId || '',
-    timestamp: camtrapTimestamp(image.captureTime, project.timezoneOffset),
-    filePath: image.filePath.replaceAll('\\', '/').replace(/^\/+/, ''),
-    fileName: image.fileName,
-    filePublic: false,
-    fileMediatype: 'image/jpeg',
+    deploymentGroups: '',
+    deploymentTags: '',
+    deploymentComments: '',
   }))
   const detections = rows.flatMap(({ image, annotation }) => {
     if (annotation.isFalseTrigger) return []
@@ -101,25 +122,33 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
       eventEnd: camtrapTimestamp(image.captureTime, project.timezoneOffset),
       observationLevel: 'media',
       observationType: annotation.category === 'person' ? 'human' : annotation.category === 'vehicle' ? 'vehicle' : 'animal',
+      cameraSetupType: '',
       scientificName: annotation.scientificName || '',
       count: annotation.count ?? 1,
+      lifeStage: '',
+      sex: '',
+      behavior: '',
       individualID: annotation.individualId || '',
+      individualPositionRadius: '',
+      individualPositionAngle: '',
+      individualSpeed: '',
       bboxX: detection?.bbox[0] ?? '',
       bboxY: detection?.bbox[1] ?? '',
       bboxWidth: detection ? detection.bbox[2] - detection.bbox[0] : '',
       bboxHeight: detection ? detection.bbox[3] - detection.bbox[1] : '',
       classificationMethod: 'human',
       classifiedBy: annotation.annotatedBy,
-      classificationTimestamp: annotation.annotatedAt,
+      classificationTimestamp: camtrapTimestamp(annotation.annotatedAt),
       classificationProbability: annotation.category === 'animal'
         ? detection?.speciesNetConfidence ?? detection?.speciesPrediction?.confidence ?? ''
         : detection?.detectorConfidence ?? detection?.confidence ?? '',
+      observationTags: '',
       observationComments: annotationRemarks(annotation.notes, annotation.englishName),
     }))
   })
-  const deploymentColumns = ['deploymentID', 'locationID', 'locationName', 'latitude', 'longitude', 'deploymentStart', 'deploymentEnd', 'habitat']
-  const mediaColumns = ['mediaID', 'deploymentID', 'timestamp', 'filePath', 'filePublic', 'fileName', 'fileMediatype']
-  const detectionColumns = ['observationID', 'deploymentID', 'mediaID', 'eventID', 'eventStart', 'eventEnd', 'observationLevel', 'observationType', 'scientificName', 'count', 'individualID', 'bboxX', 'bboxY', 'bboxWidth', 'bboxHeight', 'classificationMethod', 'classifiedBy', 'classificationTimestamp', 'classificationProbability', 'observationComments']
+  const deploymentColumns = ['deploymentID', 'locationID', 'locationName', 'latitude', 'longitude', 'coordinateUncertainty', 'deploymentStart', 'deploymentEnd', 'setupBy', 'cameraID', 'cameraModel', 'cameraDelay', 'cameraHeight', 'cameraDepth', 'cameraTilt', 'cameraHeading', 'detectionDistance', 'timestampIssues', 'baitUse', 'featureType', 'habitat', 'deploymentGroups', 'deploymentTags', 'deploymentComments']
+  const mediaColumns = ['mediaID', 'deploymentID', 'captureMethod', 'timestamp', 'filePath', 'filePublic', 'fileName', 'fileMediatype', 'exifData', 'favorite', 'mediaComments']
+  const detectionColumns = ['observationID', 'deploymentID', 'mediaID', 'eventID', 'eventStart', 'eventEnd', 'observationLevel', 'observationType', 'cameraSetupType', 'scientificName', 'count', 'lifeStage', 'sex', 'behavior', 'individualID', 'individualPositionRadius', 'individualPositionAngle', 'individualSpeed', 'bboxX', 'bboxY', 'bboxWidth', 'bboxHeight', 'classificationMethod', 'classifiedBy', 'classificationTimestamp', 'classificationProbability', 'observationTags', 'observationComments']
   const taxonomicNames = [...new Set(rows
     .filter(({ annotation }) => !annotation.isFalseTrigger && annotation.category === 'animal')
     .map(({ annotation }) => annotation.scientificName)
@@ -139,7 +168,7 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
   zip.file('datapackage.json', JSON.stringify({
     name: project.id,
     title: project.name,
-    profile: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0/camtrap-dp-profile.json',
+    profile: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/camtrap-dp-profile.json',
     created: new Date().toISOString(),
     contributors: [{ title: project.lead || 'Unknown', role: 'contributor' }],
     project: {
@@ -156,16 +185,16 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
       start: project.sites.map((site) => site.deploymentStart).filter(Boolean).sort()[0]?.slice(0, 10) || '',
       end: project.sites.map((site) => site.deploymentEnd).filter(Boolean).sort().at(-1)?.slice(0, 10) || '',
     },
-    taxonomic: { scientificName: taxonomicNames.length ? 'Animalia' : '' , taxonRank: 'kingdom', kingdom: 'Animalia' },
+    taxonomic: taxonomicNames.map((scientificName) => ({ scientificName, kingdom: 'Animalia' })),
     resources: [
-      { name: 'deployments', path: 'deployments.csv', profile: 'tabular-data-resource', schema: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0/deployments-table-schema.json' },
-      { name: 'media', path: 'media.csv', profile: 'tabular-data-resource', schema: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0/media-table-schema.json' },
-      { name: 'observations', path: 'observations.csv', profile: 'tabular-data-resource', schema: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0/observations-table-schema.json' },
+      { name: 'deployments', path: 'deployments.csv', profile: 'tabular-data-resource', schema: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/deployments-table-schema.json' },
+      { name: 'media', path: 'media.csv', profile: 'tabular-data-resource', schema: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/media-table-schema.json' },
+      { name: 'observations', path: 'observations.csv', profile: 'tabular-data-resource', schema: 'https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/observations-table-schema.json' },
     ],
     version: '1.0',
     keywords: ['camera trap', 'biodiversity'],
   }, null, 2))
-  zip.file('README-export.txt', exportReadme(project, 'Camtrap DP 1.0', rows.length))
+  zip.file('README-export.txt', exportReadme(project, 'Camtrap DP 1.0.2', rows.length))
   const blob = await zip.generateAsync({ type: 'blob' })
   download(blob, `${safeName(project.name)}-camtrap-dp.zip`)
 }
@@ -174,7 +203,7 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
   const rows = getVerifiedRows(project, images)
   const occurrences = rows.filter(({ annotation }) => !annotation.isFalseTrigger && annotation.category === 'animal').map(({ image, site, annotation }) => ({
     occurrenceID: `urn:uuid:${image.id}`,
-    basisOfRecord: 'MachineObservation',
+    basisOfRecord: 'HumanObservation',
     scientificName: annotation.scientificName || '',
     vernacularName: annotation.taxonName || '',
     eventDate: camtrapTimestamp(image.captureTime, project.timezoneOffset),
@@ -187,7 +216,7 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
     occurrenceRemarks: `cameraId=${image.cameraId || ''}; siteId=${image.siteId || ''}`,
     individualCount: annotation.count ?? 1,
     occurrenceStatus: 'present',
-    license: 'CC-BY-4.0',
+    license: '',
   }))
   const media = rows.filter(({ annotation }) => !annotation.isFalseTrigger && annotation.category === 'animal').map(({ image }) => ({
     coreid: `urn:uuid:${image.id}`,
@@ -195,7 +224,7 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
     type: 'StillImage',
     title: image.fileName,
     format: 'image/jpeg',
-    license: 'CC-BY-4.0',
+    license: '',
     created: camtrapTimestamp(image.captureTime, project.timezoneOffset),
     creator: project.lead || '',
     accessURI: '',
@@ -214,19 +243,7 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
 }
 
 export async function exportBackup(project: Project, images: ImageRecord[]): Promise<void> {
-  const backupImages = images.map((image) => {
-    const backupImage = { ...image }
-    delete backupImage.localFilePath
-    return backupImage
-  })
-  const payload = {
-    format: 'wild-sift-project',
-    schemaVersion: 1,
-    exportedAt: new Date().toISOString(),
-    project,
-    images: backupImages,
-    note: 'Original image files and local filesystem paths are not included.',
-  }
+  const payload = createProjectBackup(project, images)
   download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `${safeName(project.name)}-backup.json`)
 }
 
@@ -238,6 +255,7 @@ function exportReadme(project: Project, format: string, count: number): string {
     `格式：${format}`,
     `导出人工复核记录：${count}`,
     `相机时区：${project.timezoneOffset || '未设置；不擅自推定'}`,
+    '数据许可证未指定；公开或提交前请确认并填写适用许可证。',
     '坐标基准：WGS84（如位点坐标填写正确）',
     '本包不包含原始影像，影像由调查方本地存档。',
     '未复核记录不会进入本导出包。',
@@ -246,11 +264,16 @@ function exportReadme(project: Project, format: string, count: number): string {
 
 function camtrapTimestamp(value?: string, timezoneOffset?: string): string {
   if (!value) return ''
-  const timestamp = value.replace(' ', 'T')
-  if (hasTimezoneSuffix(timestamp)) return isValidIsoDateTime(timestamp) ? timestamp : ''
+  let timestamp = value.replace(' ', 'T')
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(timestamp)) timestamp += ':00'
+  if (hasTimezoneSuffix(timestamp)) {
+    if (!isValidIsoDateTime(timestamp)) return ''
+    return timestamp.replace(/\.\d+(?=(?:Z|[+-]\d{2}:\d{2})$)/i, '')
+  }
   if (!isValidTimezoneOffset(timezoneOffset)) return ''
-  const zonedTimestamp = `${timestamp}${timezoneOffset}`
-  return isValidIsoDateTime(zonedTimestamp) ? zonedTimestamp : ''
+  timestamp += timezoneOffset
+  if (!isValidIsoDateTime(timestamp)) return ''
+  return timestamp.replace(/\.\d+(?=(?:Z|[+-]\d{2}:\d{2})$)/i, '')
 }
 
 function xml(value: string): string {

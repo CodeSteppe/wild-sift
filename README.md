@@ -23,18 +23,33 @@ npm run preview
 ## 自动化测试
 
 ```sh
-npm run test:unit
+python3.12 -m venv .venv-test
+.venv-test/bin/python -m pip install -r backend/requirements-test.txt
 npx playwright install chromium
-npm run test:e2e
+PYTHON="$PWD/.venv-test/bin/python" npm test
 ```
 
-`npm test` 会依次运行单元测试和 E2E。后端 Python 单元测试：
+`npm test` 会依次运行单元测试、E2E 和导出格式校验。Camtrap DP 使用 Frictionless 校验器；DwC-A 检查 `meta.xml`、字段索引及扩展引用；Excel 使用 OpenPyXL 重新打开并检查工作簿。E2E 导出的测试包写入被 Git 忽略的 `test-results/`。也可单独运行 `npm run test:unit` 或 `npm run test:e2e`。
+
+Camtrap DP 1.0.2 的 profile 和表结构从官方版本化 URL 获取，因此导出标准校验需要网络访问。也可单独运行 `npm run test:unit` 或 `npm run test:e2e`。
+
+后端 Python 单元测试：
 
 ```sh
 .venv-desktop/bin/python -m unittest discover -s backend/tests -v
 ```
 
 Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv-test
+.\.venv-test\Scripts\python.exe -m pip install -r backend\requirements-test.txt
+npx playwright install chromium
+$env:PYTHON = (Join-Path (Get-Location).Path '.venv-test\Scripts\python.exe')
+npm test
+```
+
+后端 Python 单元测试：
 
 ```powershell
 .\.venv-desktop\Scripts\python.exe -m unittest discover -s backend\tests -v

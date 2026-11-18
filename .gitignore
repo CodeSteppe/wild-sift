@@ -7,6 +7,7 @@ electron-dist/
 /playwright-report/
 .pyinstaller-work/
 .venv/
+.venv-test/
 .venv-detector/
 .venv-desktop/
 .python-detector/

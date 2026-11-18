@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import { parseProjectBackup } from '../backup'
 import { deleteProject, importProject, listImages, listProjects } from '../db'
 import { messageOf } from '../errorMessage'
 import { parseSitesCsv } from '../parsing'
@@ -215,12 +216,8 @@ export function useProjectActions({
     const file = (event.target as HTMLInputElement).files?.[0]
     if (!file) return
     try {
-      const payload = JSON.parse(await file.text()) as { format?: string; schemaVersion?: number; project?: Project; images?: ImageRecord[] }
-      if (payload.format !== 'wild-sift-project' || payload.schemaVersion !== 1 || !payload.project || !Array.isArray(payload.images)) {
-        throw new Error('备份格式或版本不受支持。')
-      }
-      await importProject(payload.project, payload.images)
-      const project = payload.project
+      const { project, images } = parseProjectBackup(await file.text())
+      await importProject(project, images)
       projects.value = [project, ...projects.value.filter((item) => item.id !== project.id)]
       await openProject(project)
       await refreshProjectStats()

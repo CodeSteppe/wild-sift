@@ -7,9 +7,10 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vue-tsc -b && vite build",
-    "test": "npm run test:unit && npm run test:e2e",
+    "test": "npm run test:unit && npm run test:e2e && npm run test:export-standards",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
+    "test:export-standards": "node scripts/validate-exports.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "electron:dev": "concurrently --kill-others --success first \"vite --host 127.0.0.1 --port 5174 --strictPort\" \"wait-on http://127.0.0.1:5174 && electron .\"",
     "electron:dist": "npm run build && node scripts/build-electron-backend.mjs && electron-builder"

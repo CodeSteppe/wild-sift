@@ -1,0 +1,188 @@
+import type { Annotation, Detection, ImageRecord, Project, Site } from './types'
+
+export interface ProjectBackup {
+  project: Project
+  images: ImageRecord[]
+}
+
+interface ProjectBackupFile extends ProjectBackup {
+  format: 'wild-sift-project'
+  schemaVersion: 1
+  exportedAt: string
+  note: string
+}
+
+const samplingDesigns = [
+  'simpleRandom',
+  'systematicRandom',
+  'clusteredRandom',
+  'experimental',
+  'targeted',
+  'opportunistic',
+]
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string'
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || isString(value)
+}
+
+function isOptionalNullableString(value: unknown): boolean {
+  return value === undefined || value === null || isString(value)
+}
+
+function isConfidence(value: unknown, nullable = false): boolean {
+  return value === undefined
+    || (nullable && value === null)
+    || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1)
+}
+
+function isDetectionCategory(value: unknown): value is Detection['category'] {
+  return value === 'animal' || value === 'person' || value === 'vehicle'
+}
+
+function isAnnotationCategory(value: unknown): value is Annotation['category'] {
+  return isDetectionCategory(value) || value === 'false-trigger'
+}
+
+function isSamplingDesign(value: unknown): value is NonNullable<Project['samplingDesign']> {
+  return typeof value === 'string' && samplingDesigns.some((samplingDesign) => samplingDesign === value)
+}
+
+function isNormalizedBoundingBox(value: unknown): value is Detection['bbox'] {
+  if (!Array.isArray(value) || value.length !== 4) return false
+  const [xmin, ymin, xmax, ymax] = value
+  return typeof xmin === 'number'
+    && Number.isFinite(xmin)
+    && xmin >= 0
+    && typeof ymin === 'number'
+    && Number.isFinite(ymin)
+    && ymin >= 0
+    && typeof xmax === 'number'
+    && Number.isFinite(xmax)
+    && xmax <= 1
+    && xmin <= xmax
+    && typeof ymax === 'number'
+    && Number.isFinite(ymax)
+    && ymax <= 1
+    && ymin <= ymax
+}
+
+function isSite(value: unknown): value is Site {
+  return isObjectRecord(value)
+    && isString(value.siteId)
+    && isString(value.siteName)
+    && typeof value.lon === 'number'
+    && Number.isFinite(value.lon)
+    && typeof value.lat === 'number'
+    && Number.isFinite(value.lat)
+    && isOptionalString(value.habitat)
+    && isOptionalString(value.deploymentStart)
+    && isOptionalString(value.deploymentEnd)
+}
+
+function isProject(value: unknown): value is Project {
+  if (!isObjectRecord(value)) return false
+  return isString(value.id)
+    && Boolean(value.id)
+    && isString(value.name)
+    && isString(value.lead)
+    && Number.isInteger(value.year)
+    && isString(value.region)
+    && isString(value.notes)
+    && isString(value.createdAt)
+    && Array.isArray(value.sites)
+    && value.sites.every(isSite)
+    && isOptionalString(value.timezoneOffset)
+    && (value.samplingDesign === undefined || isSamplingDesign(value.samplingDesign))
+}
+
+function isDetection(value: unknown): value is Detection {
+  if (!isObjectRecord(value) || !isNormalizedBoundingBox(value.bbox)) return false
+  const prediction = value.speciesPrediction
+  const validPrediction = prediction === undefined
+    || prediction === null
+    || (isObjectRecord(prediction)
+      && isString(prediction.label)
+      && isConfidence(prediction.confidence)
+      && isOptionalNullableString(prediction.scientificName)
+      && isOptionalNullableString(prediction.taxonRank)
+      && isString(prediction.source))
+  return isDetectionCategory(value.category)
+    && isConfidence(value.speciesNetConfidence, true)
+    && isConfidence(value.detectorConfidence, true)
+    && isConfidence(value.confidence)
+    && validPrediction
+}
+
+function isAnnotation(value: unknown): value is Annotation {
+  if (!isObjectRecord(value)) return false
+  const count = value.count
+  const validCount = count === undefined
+    || (typeof count === 'number' && Number.isFinite(count) && count >= 0)
+  return typeof value.verified === 'boolean'
+    && typeof value.isFalseTrigger === 'boolean'
+    && isAnnotationCategory(value.category)
+    && isString(value.annotatedBy)
+    && isString(value.annotatedAt)
+    && isOptionalString(value.taxonName)
+    && isOptionalString(value.englishName)
+    && isOptionalString(value.scientificName)
+    && validCount
+    && isOptionalString(value.individualId)
+    && isOptionalString(value.notes)
+}
+
+function isImageRecord(value: unknown, projectId: string): value is ImageRecord {
+  if (!isObjectRecord(value)) return false
+  const annotation = value.annotation
+  return isString(value.id)
+    && Boolean(value.id)
+    && value.projectId === projectId
+    && isString(value.fileName)
+    && isString(value.filePath)
+    && isOptionalString(value.localFilePath)
+    && isOptionalString(value.captureTime)
+    && isOptionalString(value.cameraId)
+    && isOptionalString(value.siteId)
+    && Array.isArray(value.detections)
+    && value.detections.every(isDetection)
+    && (annotation === null || isAnnotation(annotation))
+    && (value.status === 'unprocessed' || value.status === 'detected' || value.status === 'reviewed')
+    && isString(value.importedAt)
+}
+
+export function createProjectBackup(project: Project, images: ImageRecord[]): ProjectBackupFile {
+  return {
+    format: 'wild-sift-project',
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    project,
+    images: images.map(({ localFilePath: _localFilePath, ...image }) => image),
+    note: 'Original image files and local filesystem paths are not included.',
+  }
+}
+
+export function parseProjectBackup(contents: string): ProjectBackup {
+  const payload: unknown = JSON.parse(contents)
+  if (!isObjectRecord(payload) || payload.format !== 'wild-sift-project' || payload.schemaVersion !== 1) {
+    throw new Error('备份格式或版本不受支持。')
+  }
+  const project = payload.project
+  const images = payload.images
+  if (!isProject(project) || !Array.isArray(images)) {
+    throw new Error('备份内容不符合项目数据结构。')
+  }
+  if (!images.every((image) => isImageRecord(image, project.id))) {
+    throw new Error('备份影像记录无效或不属于该项目。')
+  }
+
+  const restoredImages = images.map(({ localFilePath: _localFilePath, ...image }) => image)
+  return { project, images: restoredImages }
+}
