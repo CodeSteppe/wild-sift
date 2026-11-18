@@ -181,6 +181,11 @@ const {
   mapElement,
   loadLocalMap,
   moveToSite,
+  resetMapView,
+  isMapFullscreen,
+  toggleMapFullscreen,
+  zoomMapIn,
+  zoomMapOut,
 } = mapWorkspace
 const unresolvedRecords = computed(() => records.value.filter((record) => !record.captureTime || !record.cameraId))
 const qualityIssues = computed(() => findQualityIssues(records.value, currentProject.value))
@@ -524,7 +529,32 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             </div>
           </div>
           <div class="map-layout">
-            <div class="map-panel"><div ref="mapElement" class="map-canvas"></div><div v-if="!currentProject.sites.length" class="map-empty-overlay"><span>⌖</span><b>还没有调查位点</b><small>导入 CSV 清单，在地图上查看样点分布。</small><button class="button button-primary button-small" @click="siteFileInput?.click()">导入位点 CSV</button></div><div class="map-legend"><span><i class="legend-dot green"></i>有已审核记录</span><span><i class="legend-dot amber"></i>暂无已审核记录</span><span class="map-local-tag">◈ {{ localPMTilesMap ? '本地离线底图' : '本地坐标图' }}</span></div></div>
+            <div class="map-panel">
+              <div ref="mapElement" class="map-canvas"></div>
+              <div class="map-controls" role="toolbar" aria-label="地图控制">
+                <button class="map-control-button" type="button" title="放大" aria-label="放大地图" @click="zoomMapIn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button class="map-control-button" type="button" title="缩小" aria-label="缩小地图" @click="zoomMapOut">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg>
+                </button>
+                <button class="map-control-button" type="button" title="复位视图" aria-label="复位地图视图" @click="resetMapView">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></svg>
+                </button>
+                <button
+                  class="map-control-button"
+                  type="button"
+                  :title="isMapFullscreen ? '退出全屏' : '全屏'"
+                  :aria-label="isMapFullscreen ? '退出地图全屏' : '地图全屏'"
+                  @click="toggleMapFullscreen"
+                >
+                  <svg v-if="!isMapFullscreen" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" /></svg>
+                  <svg v-else viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3v5H3M21 8h-5V3M3 16h5v5M16 21v-5h5" /></svg>
+                </button>
+              </div>
+              <div v-if="!currentProject.sites.length" class="map-empty-overlay"><span>⌖</span><b>还没有调查位点</b><small>导入 CSV 清单，在地图上查看样点分布。</small><button class="button button-primary button-small" @click="siteFileInput?.click()">导入位点 CSV</button></div>
+              <div class="map-legend"><span><i class="legend-dot green"></i>有已审核记录</span><span><i class="legend-dot amber"></i>暂无已审核记录</span><span class="map-local-tag">◈ {{ localPMTilesMap ? '本地离线底图' : '本地坐标图' }}</span></div>
+            </div>
             <aside class="site-list-panel"><div class="site-list-heading"><div><div class="eyebrow muted-eyebrow">PROJECT SITES</div><h2>调查位点 <span>{{ currentProject.sites.length }}</span></h2></div><button class="icon-button" title="导入位点清单" @click="siteFileInput?.click()">＋</button></div>
               <div v-if="currentProject.sites.length" class="site-list">
                 <div v-for="site in currentProject.sites" :key="site.siteId" class="site-item" :class="{ 'site-item-active': selectedSite === site.siteId }">

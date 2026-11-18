@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
 import type { GeoJSONSource, Map as MapLibreMap, MapOptions } from 'maplibre-gl'
 import type { Header as PMTilesHeader, PMTiles as PMTilesArchive, Protocol as PMTilesProtocol, TileType as PMTilesTileType } from 'pmtiles'
 import type { WorkspaceView } from '../appTypes'
@@ -48,15 +48,18 @@ export function useOfflineMap({
   const mapElement = ref<HTMLElement | null>(null)
   const localPMTilesMap = shallowRef<LocalPMTilesMap | null>(null)
   const defaultPMTilesLoading = ref(false)
+  const isMapFullscreen = ref(false)
   let map: MapLibreMap | null = null
   let mapRuntimePromise: Promise<typeof import('maplibre-gl')> | null = null
   let pmtilesProtocol: PMTilesProtocol | null = null
   let defaultPMTilesAttempted = false
+  let initialMapView: { center: [number, number]; zoom: number } | null = null
 
   watch([view, currentProject], async () => {
     if (view.value !== 'map') {
       map?.remove()
       map = null
+      initialMapView = null
       return
     }
     await nextTick()
@@ -68,7 +71,12 @@ export function useOfflineMap({
     if (source) source.setData(toFeatureCollection(nextSites))
   }, { deep: true })
 
+  onMounted(() => {
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+  })
+
   onBeforeUnmount(() => {
+    document.removeEventListener('fullscreenchange', onFullscreenChange)
     map?.remove()
   })
 
@@ -348,24 +356,26 @@ export function useOfflineMap({
       const requestedZoom = projectSite
         ? Math.min(7, localMapCenter?.maxZoom ?? 7)
         : localMapCenter?.centerZoom ?? 4
+      const initialCenter: [number, number] = projectSite
+        ? [projectSite.lon, projectSite.lat]
+        : localMapCenter
+          ? [localMapCenter.centerLon, localMapCenter.centerLat]
+          : [104.1, 30.7]
+      const initialZoom = defaultMapHeader
+        ? Math.min(defaultMapHeader.maxZoom, Math.max(defaultMapHeader.minZoom, requestedZoom))
+        : requestedZoom
       const style = await createMapStyle()
       if (!mapElement.value || map) return
       map = new maplibregl.Map({
         container: mapElement.value,
         style,
-        center: projectSite
-          ? [projectSite.lon, projectSite.lat]
-          : localMapCenter
-            ? [localMapCenter.centerLon, localMapCenter.centerLat]
-            : [104.1, 30.7],
-        zoom: defaultMapHeader
-          ? Math.min(defaultMapHeader.maxZoom, Math.max(defaultMapHeader.minZoom, requestedZoom))
-          : requestedZoom,
+        center: initialCenter,
+        zoom: initialZoom,
         minZoom: defaultMapHeader?.minZoom,
         maxZoom: defaultMapHeader ? DEFAULT_MAP_MAX_ZOOM : undefined,
         attributionControl: false,
       })
-      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+      initialMapView = { center: initialCenter, zoom: initialZoom }
       map.on('load', () => {
         if (!map) return
         map.addSource('sites', { type: 'geojson', data: toFeatureCollection(sites.value) })
@@ -418,13 +428,59 @@ export function useOfflineMap({
     if (activeMap) activeMap.flyTo({ center: [site.lon, site.lat], zoom: Math.max(activeMap.getZoom(), 8) })
   }
 
+  function resetMapView(): void {
+    if (!map || !initialMapView) return
+    map.flyTo({
+      center: initialMapView.center,
+      zoom: initialMapView.zoom,
+      bearing: 0,
+      pitch: 0,
+    })
+  }
+
+  function zoomMapIn(): void {
+    map?.zoomIn()
+  }
+
+  function zoomMapOut(): void {
+    map?.zoomOut()
+  }
+
+  async function toggleMapFullscreen(): Promise<void> {
+    const container = mapElement.value?.parentElement
+    if (!container) return
+    if (!document.fullscreenEnabled) {
+      showError('当前浏览器不支持地图全屏。')
+      return
+    }
+
+    try {
+      if (document.fullscreenElement === container) await document.exitFullscreen()
+      else await container.requestFullscreen()
+      onFullscreenChange()
+    } catch (error) {
+      showError(`地图全屏切换失败：${messageOf(error)}`)
+    }
+  }
+
+  function onFullscreenChange(): void {
+    const container = mapElement.value?.parentElement
+    isMapFullscreen.value = Boolean(container && document.fullscreenElement === container)
+    map?.resize()
+  }
+
   return {
     clearLocalMap,
     defaultPMTilesLoading,
     focusSite,
+    isMapFullscreen,
     localPMTilesMap,
     mapElement,
     loadLocalMap,
     moveToSite,
+    resetMapView,
+    toggleMapFullscreen,
+    zoomMapIn,
+    zoomMapOut,
   }
 }
