@@ -20,6 +20,26 @@ npm run build
 npm run preview
 ```
 
+## 自动化测试
+
+```sh
+npm run test:unit
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm test` 会依次运行单元测试和 E2E。后端 Python 单元测试：
+
+```sh
+.venv-desktop/bin/python -m unittest discover -s backend/tests -v
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv-desktop\Scripts\python.exe -m unittest discover -s backend\tests -v
+```
+
 前端是静态 Vue 应用，可部署到 GitHub Pages、Vercel 等静态托管环境。浏览器中创建的项目只存在于该浏览器的 IndexedDB；清除站点数据会删除项目元数据。备份 JSON 可迁移元数据，但不包含照片。恢复备份后，需重新选择原始影像以查看预览或运行检测。
 
 ## 主要流程

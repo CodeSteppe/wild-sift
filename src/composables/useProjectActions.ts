@@ -66,11 +66,16 @@ export function useProjectActions({
       showError('请填写项目名称。')
       return
     }
+    const year = Number(projectForm.year)
+    if (!Number.isInteger(year) || year < 1900 || year > 2200) {
+      showError('调查年份须为 1900 至 2200 之间的整数。')
+      return
+    }
     const project: Project = {
       id: crypto.randomUUID(),
       name,
       lead: projectForm.lead.trim(),
-      year: Number(projectForm.year),
+      year,
       region: projectForm.region.trim(),
       notes: projectForm.notes.trim(),
       createdAt: new Date().toISOString(),

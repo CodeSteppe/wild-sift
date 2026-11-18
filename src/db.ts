@@ -63,11 +63,17 @@ export async function deleteProject(projectId: string): Promise<void> {
 }
 
 export async function importProject(project: Project, records: ImageRecord[]): Promise<void> {
+  if (records.some((record) => record.projectId !== project.id)) {
+    throw new Error('All images must belong to the imported project.')
+  }
   const db = await database
   const tx = db.transaction(['projects', 'images'], 'readwrite')
+  const imageStore = tx.objectStore('images')
+  const existingImageKeys = await imageStore.index('by-project').getAllKeys(project.id)
   await Promise.all([
+    ...existingImageKeys.map((key) => imageStore.delete(key)),
     tx.objectStore('projects').put(project),
-    ...records.map((record) => tx.objectStore('images').put(record)),
+    ...records.map((record) => imageStore.put(record)),
     tx.done,
   ])
 }

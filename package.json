@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vue-tsc -b && vite build",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
     "preview": "vite preview --host 0.0.0.0",
     "electron:dev": "concurrently --kill-others --success first \"vite --host 127.0.0.1 --port 5174 --strictPort\" \"wait-on http://127.0.0.1:5174 && electron .\"",
     "electron:dist": "npm run build && node scripts/build-electron-backend.mjs && electron-builder"
@@ -20,12 +23,15 @@
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "concurrently": "^9.2.1",
     "electron": "^45.3.3",
     "electron-builder": "^26.0.12",
+    "fake-indexeddb": "^6.2.8",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
+    "vitest": "^4.1.12",
     "vue-tsc": "^2.2.0",
     "wait-on": "^8.0.3"
   },

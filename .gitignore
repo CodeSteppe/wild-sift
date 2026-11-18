@@ -3,6 +3,8 @@ node_modules/
 dist/
 release/
 electron-dist/
+/test-results/
+/playwright-report/
 .pyinstaller-work/
 .venv/
 .venv-detector/

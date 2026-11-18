@@ -1,7 +1,7 @@
 import type { ImageRecord, Site } from './types'
 
 const patterns = [
-  /(?<camera>[A-Za-z0-9-]+)[_-](?<date>\d{8})[_-](?<time>\d{6})/i,
+  /(?<camera>[A-Za-z0-9-]+)[_-](?<date>\d{8})[_-]?(?<time>\d{6})/i,
   /(?<date>\d{4})(?<month>\d{2})(?<day>\d{2})[_-](?<hour>\d{2})(?<minute>\d{2})(?<second>\d{2})/,
   /(?<date>\d{4})[-_](?<month>\d{2})[-_](?<day>\d{2})[ T_-](?<hour>\d{2})[-_:](?<minute>\d{2})[-_:](?<second>\d{2})/,
 ]
@@ -66,11 +66,52 @@ export function parseFilename(fileName: string): { captureTime?: string; cameraI
   return {}
 }
 
+function parseDelimitedRows(text: string, delimiter: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let quoted = false
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index]
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') {
+        cell += '"'
+        index += 1
+      } else if (character === '"') {
+        quoted = false
+      } else {
+        cell += character
+      }
+    } else if (character === '"' && cell.length === 0) {
+      quoted = true
+    } else if (character === delimiter) {
+      row.push(cell)
+      cell = ''
+    } else if (character === '\r' || character === '\n') {
+      if (character === '\r' && text[index + 1] === '\n') index += 1
+      row.push(cell)
+      if (row.some((value) => value.trim())) rows.push(row)
+      row = []
+      cell = ''
+    } else {
+      cell += character
+    }
+  }
+
+  if (quoted) throw new Error('位点清单包含未闭合的引号。')
+  row.push(cell)
+  if (row.some((value) => value.trim())) rows.push(row)
+  return rows
+}
+
 export function parseSitesCsv(text: string): Site[] {
-  const rows = text.split(/\r?\n/).filter((line) => line.trim())
+  const contents = text.replace(/^\uFEFF/, '')
+  const firstLine = contents.split(/\r?\n/, 1)[0] ?? ''
+  const delimiter = firstLine.includes('\t') ? '\t' : ','
+  const rows = parseDelimitedRows(contents, delimiter)
   if (rows.length < 2) return []
-  const delimiter = rows[0].includes('\t') ? '\t' : ','
-  const headers = rows[0].split(delimiter).map((value) => value.replace(/^\uFEFF/, '').trim().toLowerCase())
+  const headers = rows[0].map((value) => value.trim().toLowerCase())
   const find = (keys: string[]) => headers.findIndex((header) => keys.includes(header))
   const idIndex = find(['siteid', 'site_id', '位点id', '位点编号', 'id'])
   const nameIndex = find(['sitename', 'site_name', '位点名称', '名称'])
@@ -83,7 +124,7 @@ export function parseSitesCsv(text: string): Site[] {
     throw new Error('位点清单须包含位点 ID、经度、纬度列。')
   }
   return rows.slice(1).flatMap((row, index) => {
-    const cells = row.split(delimiter).map((cell) => cell.trim().replace(/^"|"$/g, ''))
+    const cells = row.map((cell) => cell.trim())
     const lon = Number(cells[lonIndex])
     const lat = Number(cells[latIndex])
     const siteId = cells[idIndex]
