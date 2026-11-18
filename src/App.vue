@@ -1,352 +1,54 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import type { GeoJSONSource, Map as MapLibreMap, MapOptions } from 'maplibre-gl'
-import type { Header as PMTilesHeader, PMTiles as PMTilesArchive, Protocol as PMTilesProtocol, TileType as PMTilesTileType } from 'pmtiles'
-import { deleteImageRecord, deleteProject, importProject, listImages, listProjects, saveImages, saveProject } from './db'
-import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset, makeImageRecord, parseSitesCsv } from './parsing'
-import { bilingualSpeciesName, chineseSpeciesName, englishSpeciesName } from './speciesNames'
-import type { Annotation, AnnotationCategory, Detection, ImageRecord, Project, Site } from './types'
-
-type View = 'overview' | 'review' | 'map' | 'quality' | 'export'
-type MapStyle = Exclude<MapOptions['style'], string | undefined>
-type MapStyleLayer = MapStyle['layers'][number]
-const DEFAULT_MAP_MAX_ZOOM = 16
-
-interface LocalPMTilesMap {
-  fileName: string
-  isDefault: boolean
-  archiveKey: string
-  archive: PMTilesArchive
-  header: PMTilesHeader
-  tileType: PMTilesTileType
-  vectorLayerIds: string[]
-  isProtomapsBasemap: boolean
-  attribution: string
-}
-
-const detectionCategoryNames: Record<Detection['category'], string> = {
-  animal: '动物 / animal',
-  person: '人员 / person',
-  vehicle: '车辆 / vehicle',
-}
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { saveImages, saveProject } from './db'
+import { messageOf } from './errorMessage'
+import { findQualityIssues } from './quality'
+import { bilingualSpeciesName } from './speciesNames'
+import { DEFAULT_MAP_MAX_ZOOM, useOfflineMap } from './composables/useOfflineMap'
+import { useProjectActions } from './composables/useProjectActions'
+import { useReviewWorkspace } from './composables/useReviewWorkspace'
+import type { ProjectFormState, ProjectStats, WorkspaceView } from './appTypes'
+import type { ImageRecord, Project, Site } from './types'
 
 const projects = ref<Project[]>([])
 const currentProject = ref<Project | null>(null)
 const records = ref<ImageRecord[]>([])
-const localFiles = new Map<string, File>()
-let previewRequest = 0
+const projectStats = ref<ProjectStats>({})
 const sidebarCollapsed = ref(false)
-const view = ref<View>('overview')
+const view = ref<WorkspaceView>('overview')
 const loading = ref(true)
-const busy = ref(false)
 const notice = ref('')
 const errorMessage = ref('')
-const currentIndex = ref(0)
-const query = ref('')
-const filterMode = ref('all')
-const cameraFilter = ref('')
-const siteFilter = ref('')
-const speciesFilter = ref('')
-const startDateFilter = ref('')
-const endDateFilter = ref('')
 const showProjectForm = ref(false)
 const siteFileInput = ref<HTMLInputElement | null>(null)
 const modalSiteFileInput = ref<HTMLInputElement | null>(null)
-const imageInput = ref<HTMLInputElement | null>(null)
-const directoryInput = ref<HTMLInputElement | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
 const mapFileInput = ref<HTMLInputElement | null>(null)
-const mapElement = ref<HTMLElement | null>(null)
-const imageCanvasElement = ref<HTMLDivElement | null>(null)
-const imageCanvasSize = ref({ width: 0, height: 0 })
-const localPMTilesMap = shallowRef<LocalPMTilesMap | null>(null)
-const defaultPMTilesLoading = ref(false)
-const fileVersion = ref(0)
-const currentFileUrl = ref('')
-const currentImageAspectRatio = ref<number | null>(null)
-const detectionOverlayWidth = computed(() => {
-  const aspectRatio = currentImageAspectRatio.value
-  const { width, height } = imageCanvasSize.value
-  return aspectRatio && width > 0 && height > 0 ? Math.min(width, height * aspectRatio) : 100
-})
-const detectionOverlayHeight = computed(() => currentImageAspectRatio.value
-  ? detectionOverlayWidth.value / currentImageAspectRatio.value
-  : 100)
 const selectedSite = ref('')
-const detectorUrl = ref('http://127.0.0.1:8000')
-const speciesConfidenceThreshold = ref(0.65)
-const detectionProgress = ref(0)
-const detectionTotal = ref(0)
-const detectionPaused = ref(false)
-const detectionCancelled = ref(false)
-const failedDetectionIds = ref<string[]>([])
-const projectStats = ref<Record<string, { images: number; reviewed: number }>>({})
-let map: MapLibreMap | null = null
-let imageCanvasResizeObserver: ResizeObserver | null = null
-let mapRuntimePromise: Promise<typeof import('maplibre-gl')> | null = null
-let pmtilesProtocol: PMTilesProtocol | null = null
-let defaultPMTilesAttempted = false
-let noticeTimer = 0
-
-const projectForm = reactive({
+const projectForm = reactive<ProjectFormState>({
   name: '',
   lead: '',
   year: new Date().getFullYear(),
   region: '',
   notes: '',
-  sites: [] as Site[],
+  sites: [],
   timezoneOffset: '',
-  samplingDesign: 'opportunistic' as NonNullable<Project['samplingDesign']>,
+  samplingDesign: 'opportunistic',
 })
-const form = reactive({
-  category: 'animal' as AnnotationCategory,
-  taxonName: '',
-  englishName: '',
-  scientificName: '',
-  count: 1 as number | undefined,
-  individualId: '',
-  notes: '',
-  annotatedBy: '',
-  siteId: '',
-  captureTime: '',
-  cameraId: '',
-})
+let noticeTimer = 0
 
-const reviewedRecords = computed(() => records.value.filter((record) => record.annotation?.verified).length)
-const pendingRecords = computed(() => records.value.length - reviewedRecords.value)
-const cameras = computed(() => [...new Set(records.value.map((record) => record.cameraId).filter(Boolean))].sort() as string[])
-const speciesOptions = computed(() => [...new Set(records.value.map((record) => record.annotation?.taxonName).filter(Boolean))].sort() as string[])
-const filteredRecords = computed(() => {
-  const search = query.value.trim().toLowerCase()
-  return records.value.filter((record) => {
-    if (filterMode.value === 'pending' && record.annotation?.verified) return false
-    if (filterMode.value === 'reviewed' && !record.annotation?.verified) return false
-    if (filterMode.value === 'empty' && !record.annotation?.isFalseTrigger) return false
-    if (filterMode.value === 'detections' && record.detections.length === 0) return false
-    if (filterMode.value === 'metadata' && record.captureTime && record.cameraId) return false
-    if (cameraFilter.value && record.cameraId !== cameraFilter.value) return false
-    if (siteFilter.value && record.siteId !== siteFilter.value) return false
-    if (speciesFilter.value && record.annotation?.taxonName !== speciesFilter.value) return false
-    if (startDateFilter.value && (record.captureTime || '').slice(0, 10) < startDateFilter.value) return false
-    if (endDateFilter.value && (record.captureTime || '').slice(0, 10) > endDateFilter.value) return false
-    return !search || `${record.fileName} ${record.filePath} ${record.cameraId || ''} ${record.annotation?.taxonName || ''} ${record.annotation?.englishName || ''}`.toLowerCase().includes(search)
-  })
-})
-const currentRecord = computed(() => filteredRecords.value[currentIndex.value] ?? null)
-const speciesPredictions = computed(() => {
-  if (form.category !== 'animal') return []
-  return currentRecord.value?.detections.filter(
-    (detection) => detection.speciesPrediction
-      && detection.speciesPrediction.confidence >= speciesConfidenceThreshold.value,
-  ) ?? []
-})
-const visibleDetections = computed(() => {
-  const detections = currentRecord.value?.detections ?? []
-  if (form.category !== 'animal') return detections
-  return detections.filter((detection) => {
-    if (detection.category !== 'animal') return true
-    const confidence = speciesNetConfidence(detection)
-    return confidence !== undefined && confidence >= speciesConfidenceThreshold.value
-  })
-})
-const unresolvedRecords = computed(() => records.value.filter((record) => !record.captureTime || !record.cameraId))
-const qualityIssues = computed(() => {
-  const issues: { title: string; detail: string; recordId?: string; type: string }[] = []
-  for (const site of currentProject.value?.sites ?? []) {
-    if (!Number.isFinite(site.lon) || !Number.isFinite(site.lat) || Math.abs(site.lon) > 180 || Math.abs(site.lat) > 90) {
-      issues.push({ title: `位点 ${site.siteName} 坐标无效`, detail: '请检查经纬度是否为 WGS84。', type: 'site' })
-    }
-    if (!site.deploymentStart || !site.deploymentEnd) {
-      issues.push({ title: `位点 ${site.siteName} 缺少布设起止时间`, detail: 'Camtrap DP 布设表要求填写布设开始和结束时间。', type: 'deployment' })
-    } else if (!isExportableTimestamp(site.deploymentStart) || !isExportableTimestamp(site.deploymentEnd)) {
-      issues.push({ title: `位点 ${site.siteName} 的布设时间格式无效`, detail: '请提供有效的 ISO 8601 日期时间。', type: 'deployment' })
-    }
-  }
-  const projectTimezone = currentProject.value?.timezoneOffset
-  const timestamps = [
-    ...records.value.map((record) => record.captureTime),
-    ...(currentProject.value?.sites ?? []).flatMap((site) => [site.deploymentStart, site.deploymentEnd]),
-  ].filter((value): value is string => Boolean(value))
-  const needsTimezone = timestamps.some((value) => !hasTimezoneSuffix(value))
-  if (needsTimezone && !isValidTimezoneOffset(projectTimezone)) {
-    issues.push({
-      title: projectTimezone ? '项目时区格式无效' : '项目未设置相机时区',
-      detail: '无时区的时间需要明确设置有效的 UTC 偏移；请勿猜测时区。',
-      type: 'timezone',
-    })
-  }
-  for (const record of records.value) {
-    if (!record.captureTime) issues.push({ title: `${record.fileName} 缺少拍摄时间`, detail: '文件名规则未识别时间，可在审核区手动补充。', recordId: record.id, type: 'metadata' })
-    else if (!isExportableTimestamp(record.captureTime)) issues.push({ title: `${record.fileName} 拍摄时间格式无效`, detail: '请检查时间是否为有效的 ISO 8601 日期时间。', recordId: record.id, type: 'metadata' })
-    else if (Date.parse(record.captureTime) > Date.now() + 86400000) issues.push({ title: `${record.fileName} 拍摄时间在未来`, detail: record.captureTime, recordId: record.id, type: 'time' })
-    if (record.annotation?.verified && !record.annotation.isFalseTrigger && !record.siteId) {
-      issues.push({ title: `${record.fileName} 尚未绑定位点`, detail: '人工复核记录缺少位点关联。', recordId: record.id, type: 'site' })
-    }
-    if (record.annotation?.verified && record.annotation.category === 'animal' && !record.annotation.scientificName) {
-      issues.push({ title: `${record.fileName} 缺少学名`, detail: '补充学名有助于分类学匹配和 DwC-A 导出。', recordId: record.id, type: 'taxon' })
-    }
-  }
-  const sorted = [...records.value].filter((record) => record.cameraId && record.captureTime).sort((a, b) => a.captureTime!.localeCompare(b.captureTime!))
-  for (let index = 1; index < sorted.length; index += 1) {
-    const previous = sorted[index - 1]
-    const current = sorted[index]
-    if (previous.cameraId === current.cameraId && Math.abs(Date.parse(current.captureTime!) - Date.parse(previous.captureTime!)) < 1000) {
-      issues.push({ title: `疑似重复记录：${current.fileName}`, detail: `相机 ${current.cameraId} 在 1 秒内有多张影像。`, recordId: current.id, type: 'duplicate' })
-    }
-  }
-  const byCamera = new Map<string, ImageRecord[]>()
-  for (const record of records.value) {
-    if (!record.cameraId) continue
-    byCamera.set(record.cameraId, [...(byCamera.get(record.cameraId) ?? []), record])
-  }
-  for (const [cameraId, cameraRecords] of byCamera) {
-    let run: ImageRecord[] = []
-    for (const record of [...cameraRecords].sort((a, b) => (a.captureTime || '').localeCompare(b.captureTime || ''))) {
-      if (record.annotation?.isFalseTrigger) run.push(record)
-      else {
-        if (run.length >= 20) issues.push({ title: `${cameraId} 有 ${run.length} 张连续假触发`, detail: '连续空拍只作提示，不会阻止导出。', recordId: run[0].id, type: 'empty-run' })
-        run = []
-      }
-    }
-    if (run.length >= 20) issues.push({ title: `${cameraId} 有 ${run.length} 张连续假触发`, detail: '连续空拍只作提示，不会阻止导出。', recordId: run[0].id, type: 'empty-run' })
-  }
-  return issues
-})
-const mapSites = computed(() => (currentProject.value?.sites ?? []).map((site) => ({
-  ...site,
-  hasReviewed: records.value.some((record) => record.siteId === site.siteId && record.annotation?.verified),
-})))
-
-watch(currentRecord, (record) => {
-  if (!record) {
-    resetForm()
-    return
-  }
-  const annotation = record.annotation
-  form.category = annotation?.category || 'animal'
-  form.taxonName = annotation?.taxonName || ''
-  form.englishName = annotation?.englishName || ''
-  form.scientificName = annotation?.scientificName || ''
-  form.count = annotation?.count ?? 1
-  form.individualId = annotation?.individualId || ''
-  form.notes = annotation?.notes || ''
-  form.annotatedBy = annotation?.annotatedBy || ''
-  form.siteId = record.siteId || ''
-  form.captureTime = record.captureTime || ''
-  form.cameraId = record.cameraId || ''
-})
-
-watch([currentRecord, fileVersion], ([record]) => {
-  const request = ++previewRequest
-  if (currentFileUrl.value) URL.revokeObjectURL(currentFileUrl.value)
-  currentFileUrl.value = ''
-  currentImageAspectRatio.value = null
-  if (!record) return
-
-  void loadImageBlob(record).then((image) => {
-    if (request === previewRequest && image) currentFileUrl.value = URL.createObjectURL(image)
-  }).catch((error: unknown) => {
-    if (request === previewRequest) showError(`无法读取原始影像「${record.fileName}」：${messageOf(error)}`)
-  })
-})
-
-watch([filterMode, query, cameraFilter, siteFilter, speciesFilter, startDateFilter, endDateFilter], () => {
-  currentIndex.value = 0
-})
-
-watch(imageCanvasElement, (element) => {
-  imageCanvasResizeObserver?.disconnect()
-  if (element) imageCanvasResizeObserver?.observe(element)
-}, { flush: 'post' })
-
-watch([view, currentProject], async () => {
-  if (view.value !== 'map') {
-    map?.remove()
-    map = null
-    return
-  }
-  await nextTick()
-  createMap()
-}, { flush: 'post' })
-
-watch(mapSites, (sites) => {
-  const source = map?.getSource('sites') as GeoJSONSource | undefined
-  if (source) source.setData(toFeatureCollection(sites))
-}, { deep: true })
-
-onMounted(async () => {
-  imageCanvasResizeObserver = new ResizeObserver(() => updateImageCanvasSize())
-  if (imageCanvasElement.value) imageCanvasResizeObserver.observe(imageCanvasElement.value)
-  if (window.wildSiftDesktop) {
-    try {
-      detectorUrl.value = await window.wildSiftDesktop.getDetectorUrl()
-    } catch (error) {
-      showError(`无法初始化本地推理服务：${messageOf(error)}`)
-    }
-  }
-  try {
-    projects.value = await listProjects()
-  } catch (error) {
-    showError(`无法读取本地项目：${messageOf(error)}`)
-  } finally {
-    loading.value = false
-  }
-  await refreshProjectStats()
-  window.addEventListener('keydown', onKeydown)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
-  imageCanvasResizeObserver?.disconnect()
-  imageCanvasResizeObserver = null
-  map?.remove()
-  if (currentFileUrl.value) URL.revokeObjectURL(currentFileUrl.value)
+function notify(message: string): void {
+  errorMessage.value = ''
+  notice.value = message
   window.clearTimeout(noticeTimer)
-})
-
-async function openProject(project: Project): Promise<void> {
-  currentProject.value = project
-  records.value = await listImages(project.id)
-  currentIndex.value = 0
-  query.value = ''
-  siteFilter.value = ''
-  cameraFilter.value = ''
-  speciesFilter.value = ''
-  startDateFilter.value = ''
-  endDateFilter.value = ''
-  view.value = 'overview'
+  noticeTimer = window.setTimeout(() => { notice.value = '' }, 5000)
 }
 
-async function editSite(site: Site): Promise<void> {
-  const longitude = window.prompt(`修正 ${site.siteName} 的经度（WGS84）`, String(site.lon))
-  if (longitude === null) return
-  const latitude = window.prompt(`修正 ${site.siteName} 的纬度（WGS84）`, String(site.lat))
-  if (latitude === null) return
-  const lon = Number(longitude)
-  const lat = Number(latitude)
-  if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) {
-    showError('坐标无效。经度范围为 -180 至 180，纬度范围为 -90 至 90。')
-    return
-  }
-  const project = currentProject.value
-  if (!project) return
-  const updatedProject = {
-    ...project,
-    sites: project.sites.map((item) => item.siteId === site.siteId ? { ...item, lon, lat } : item),
-  }
-  if (!await persistProject(updatedProject)) return
-  currentProject.value = updatedProject
-  projects.value = projects.value.map((item) => item.id === updatedProject.id ? updatedProject : item)
-  map?.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 8) })
-  notify(`已更新位点 ${site.siteName} 的坐标。`)
-}
-
-async function refreshProjectStats(): Promise<void> {
-  const entries = await Promise.all(projects.value.map(async (project) => {
-    const images = await listImages(project.id)
-    return [project.id, { images: images.length, reviewed: images.filter((record) => record.annotation?.verified).length }] as const
-  }))
-  projectStats.value = Object.fromEntries(entries)
+function showError(message: string): void {
+  notice.value = ''
+  errorMessage.value = message
+  window.clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => { errorMessage.value = '' }, 8000)
 }
 
 async function persistProject(project: Project): Promise<boolean> {
@@ -369,982 +71,151 @@ async function persistImages(images: ImageRecord[]): Promise<boolean> {
   }
 }
 
-function resetForm(): void {
-  form.category = 'animal'
-  form.taxonName = ''
-  form.englishName = ''
-  form.scientificName = ''
-  form.count = 1
-  form.individualId = ''
-  form.notes = ''
-  form.annotatedBy = ''
-  form.siteId = ''
-  form.captureTime = ''
-  form.cameraId = ''
-}
+const review = useReviewWorkspace({
+  currentProject,
+  records,
+  projectStats,
+  view,
+  showProjectForm,
+  persistImages,
+  notify,
+  showError,
+})
+const {
+  applySpeciesSuggestion,
+  batchClearAnnotations,
+  batchEditNotes,
+  batchMarkFalseTrigger,
+  bindSiteToAll,
+  busy,
+  cameras,
+  checkDetector,
+  confidencePercent,
+  currentFileUrl,
+  currentImageAspectRatio,
+  currentIndex,
+  currentRecord,
+  detectionCancelled,
+  detectionOverlayHeight,
+  detectionOverlayLabel,
+  detectionOverlayWidth,
+  detectionPaused,
+  detectionProgress,
+  detectionTotal,
+  detectorUrl,
+  deleteCurrentImage,
+  directoryInput,
+  failedDetectionIds,
+  filterMode,
+  filteredRecords,
+  form,
+  goToNext,
+  goToPrevious,
+  goToRecord,
+  hasImageSource,
+  imageCanvasElement,
+  imageInput,
+  imageUnavailableHint,
+  onFilesDropped,
+  onFilesSelected,
+  pendingRecords,
+  query,
+  reviewedRecords,
+  runDetection,
+  saveAnnotation,
+  siteFilter,
+  speciesConfidenceThreshold,
+  speciesOptions,
+  speciesPredictions,
+  startDateFilter,
+  endDateFilter,
+  cameraFilter,
+  speciesFilter,
+  updateImageAspectRatio,
+  visibleDetections,
+} = review
 
-async function createProject(): Promise<void> {
-  const name = projectForm.name.trim()
-  if (!name) {
-    showError('请填写项目名称。')
-    return
-  }
-  const project: Project = {
-    id: crypto.randomUUID(),
-    name,
-    lead: projectForm.lead.trim(),
-    year: Number(projectForm.year),
-    region: projectForm.region.trim(),
-    notes: projectForm.notes.trim(),
-    createdAt: new Date().toISOString(),
-    sites: projectForm.sites,
-    timezoneOffset: projectForm.timezoneOffset || undefined,
-    samplingDesign: projectForm.samplingDesign,
-  }
-  if (!await persistProject(project)) return
-  projects.value = [project, ...projects.value]
-  projectStats.value[project.id] = { images: 0, reviewed: 0 }
-  projectForm.name = ''
-  projectForm.lead = ''
-  projectForm.region = ''
-  projectForm.notes = ''
-  projectForm.sites = []
-  projectForm.timezoneOffset = ''
-  projectForm.samplingDesign = 'opportunistic'
-  showProjectForm.value = false
-  await openProject(project)
-  notify(window.wildSiftDesktop
-    ? '项目数据保存在本机应用；影像原图仍在原位置。'
-    : '项目数据只保存在当前浏览器。')
-}
+const projectActions = useProjectActions({
+  projects,
+  currentProject,
+  records,
+  projectStats,
+  loading,
+  view,
+  showProjectForm,
+  projectForm,
+  persistProject,
+  resetReviewState: review.resetReviewState,
+  notify,
+  showError,
+})
+const {
+  createProject,
+  deleteCurrentProject,
+  downloadSiteCsvSample,
+  exportSafely,
+  loadDemoProject,
+  loadSiteList,
+  openProject,
+  restoreBackup,
+} = projectActions
 
-async function loadSiteList(event: Event): Promise<void> {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  try {
-    const sites = parseSitesCsv(await file.text())
-    if (showProjectForm.value || !currentProject.value) {
-      projectForm.sites = sites
-    } else {
-      const updatedProject = { ...currentProject.value, sites }
-      if (!await persistProject(updatedProject)) return
-      currentProject.value = updatedProject
-      projects.value = projects.value.map((project) => project.id === updatedProject.id ? updatedProject : project)
-    }
-    notify(`已读取 ${sites.length} 个位点。`)
-  } catch (error) {
-    showError(messageOf(error))
-  }
-  ;(event.target as HTMLInputElement).value = ''
-}
+const mapSites = computed(() => (currentProject.value?.sites ?? []).map((site) => ({
+  ...site,
+  hasReviewed: records.value.some((record) => record.siteId === site.siteId && record.annotation?.verified),
+})))
+const mapWorkspace = useOfflineMap({
+  view,
+  currentProject,
+  sites: mapSites,
+  selectedSite,
+  siteFilter,
+  notify,
+  showError,
+})
+const {
+  clearLocalMap,
+  defaultPMTilesLoading,
+  focusSite,
+  localPMTilesMap,
+  mapElement,
+  loadLocalMap,
+  moveToSite,
+} = mapWorkspace
+const unresolvedRecords = computed(() => records.value.filter((record) => !record.captureTime || !record.cameraId))
+const qualityIssues = computed(() => findQualityIssues(records.value, currentProject.value))
 
-async function downloadSiteCsvSample(): Promise<void> {
-  const contents = [
-    'siteId,siteName,lon,lat,habitat,deploymentStart,deploymentEnd',
-    'SAMPLE-01,示例位点01,104.1000,30.7000,林缘,2025-07-12T08:00:00+08:00,2025-08-12T08:00:00+08:00',
-    'SAMPLE-02,示例位点02,104.1200,30.7100,溪流旁,2025-07-12T08:00:00+08:00,2025-08-12T08:00:00+08:00',
-  ].join('\r\n')
-  try {
-    const { download } = await import('./exports')
-    download(
-      new Blob(['\uFEFF', contents], { type: 'text/csv;charset=utf-8' }),
-      'wild-sift-site-sample.csv',
-    )
-    notify('已下载位点 CSV 样例；请替换示例坐标和布设时间后再导入。')
-  } catch (error) {
-    showError(`下载位点 CSV 样例失败：${messageOf(error)}`)
-  }
-}
+onMounted(async () => {
+  await review.checkDesktopDetectorUrl()
+  await projectActions.initialize()
+})
 
-async function onFilesSelected(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  await importImages(Array.from(input.files ?? []))
-  input.value = ''
-}
-
-async function onFilesDropped(event: DragEvent): Promise<void> {
-  event.preventDefault()
-  await importImages(Array.from(event.dataTransfer?.files ?? []))
-}
-
-async function importImages(files: File[]): Promise<void> {
-  if (!currentProject.value || files.length === 0) return
-  const validFiles = files.filter((file) => /\.(jpe?g)$/i.test(file.name) || file.type === 'image/jpeg')
-  if (!validFiles.length) {
-    showError('没有找到 JPG/JPEG 影像。')
-    return
-  }
-  const sources: { file: File; path: string; localFilePath?: string }[] = []
-  for (const file of validFiles) {
-    let localFilePath: string | undefined
-    if (window.wildSiftDesktop) {
-      try {
-        localFilePath = window.wildSiftDesktop.getPathForFile(file)
-      } catch (error) {
-        showError(`无法读取影像的本机路径：${messageOf(error)}`)
-        return
-      }
-      if (!localFilePath) {
-        showError(`无法读取影像「${file.name}」的本机路径。`)
-        return
-      }
-    }
-    sources.push({
-      file,
-      path: file.webkitRelativePath || file.name,
-      localFilePath,
-    })
-  }
-
-  const selectedRecordId = currentRecord.value?.id
-  const known = new Map(records.value.map((record) => [record.filePath.toLowerCase(), record]))
-  const additions: ImageRecord[] = []
-  const updates: ImageRecord[] = []
-  let reattached = 0
-  for (const source of sources) {
-    const old = known.get(source.path.toLowerCase())
-    if (old) {
-      localFiles.set(old.id, source.file)
-      if (source.localFilePath && source.localFilePath !== old.localFilePath) {
-        updates.push({ ...old, localFilePath: source.localFilePath })
-      }
-      reattached += 1
-    } else {
-      const record = makeImageRecord(source.file.name, currentProject.value.id, source.path)
-      if (source.localFilePath) record.localFilePath = source.localFilePath
-      additions.push(record)
-      localFiles.set(record.id, source.file)
-    }
-  }
-  fileVersion.value += 1
-  if (additions.length || updates.length) {
-    if (!await persistImages([...updates, ...additions])) {
-      for (const record of additions) localFiles.delete(record.id)
-      return
-    }
-    const updatedById = new Map([...updates, ...additions].map((record) => [record.id, record]))
-    records.value = [...records.value.map((record) => updatedById.get(record.id) ?? record), ...additions]
-      .sort((a, b) => (a.captureTime || '').localeCompare(b.captureTime || ''))
-    projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
-  }
-  const selectedIndex = reattached && selectedRecordId
-    ? filteredRecords.value.findIndex((record) => record.id === selectedRecordId)
-    : -1
-  currentIndex.value = selectedIndex >= 0 ? selectedIndex : 0
-  view.value = 'review'
-  const persistenceNote = window.wildSiftDesktop
-    ? '应用只保存本机路径，原图仍在原位置。'
-    : '原图不会上传或写入数据库。'
-  if (reattached) {
-    notify(additions.length
-      ? `已重新关联 ${reattached} 张影像，并新增 ${additions.length} 张；${persistenceNote}`
-      : `已重新关联 ${reattached} 张影像，可恢复预览；${persistenceNote}`)
-  } else {
-    notify(`${validFiles.length} 张影像已载入；${persistenceNote}`)
-  }
-}
-
-function hasImageSource(record: ImageRecord): boolean {
-  return localFiles.has(record.id) || Boolean(record.localFilePath && window.wildSiftDesktop)
-}
-
-async function loadImageBlob(record: ImageRecord): Promise<Blob | undefined> {
-  const file = localFiles.get(record.id)
-  if (file) return file
-  if (!record.localFilePath || !window.wildSiftDesktop) return undefined
-  const bytes = await window.wildSiftDesktop.readImage(record.localFilePath)
-  const imageBuffer = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(imageBuffer).set(bytes)
-  return new Blob([imageBuffer], { type: 'image/jpeg' })
-}
-
-function imageUnavailableHint(record: ImageRecord): string {
-  return record.localFilePath
-    ? `${record.fileName} · 原图路径不可用，可能已移动或磁盘未连接；请重新选择以关联`
-    : `${record.fileName} · 请按导入时相同方式重新选择文件或文件夹`
-}
-
-async function saveAnnotation(moveNext = false): Promise<void> {
-  const record = currentRecord.value
-  if (!record) return
-  const previousIndex = currentIndex.value
-  const nextRecordId = filteredRecords.value[previousIndex + 1]?.id
-  const annotation: Annotation = {
-    verified: true,
-    isFalseTrigger: form.category === 'false-trigger',
-    category: form.category,
-    taxonName: form.taxonName.trim() || undefined,
-    englishName: form.englishName.trim() || undefined,
-    scientificName: form.scientificName.trim() || undefined,
-    count: form.count || undefined,
-    individualId: form.individualId.trim() || undefined,
-    notes: form.notes.trim() || undefined,
-    annotatedBy: form.annotatedBy.trim() || '未填写',
-    annotatedAt: new Date().toISOString(),
-  }
-  const updated = {
-    ...record,
-    captureTime: form.captureTime || undefined,
-    cameraId: form.cameraId.trim() || undefined,
-    siteId: form.siteId || undefined,
-    annotation,
-    status: 'reviewed' as const,
-  }
-  if (!await persistImages([updated])) return
-  records.value = records.value.map((item) => item.id === record.id ? updated : item)
-  if (currentProject.value) {
-    projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
-  }
-  if (moveNext) {
-    const nextIndex = nextRecordId ? filteredRecords.value.findIndex((item) => item.id === nextRecordId) : -1
-    currentIndex.value = nextIndex >= 0 ? nextIndex : Math.min(previousIndex, filteredRecords.value.length - 1)
-  }
-  else notify('标注已保存在本地。')
-}
-
-async function bindSiteToAll(): Promise<void> {
-  if (!siteFilter.value) {
-    showError('请先在位点筛选器中选择目标位点。')
-    return
-  }
-  const selected = filteredRecords.value
-  const updated = selected.map((record) => ({ ...record, siteId: siteFilter.value }))
-  if (!await persistImages(updated)) return
-  records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
-  notify(`已为 ${updated.length} 张筛选影像绑定位点。`)
-}
-
-async function batchMarkFalseTrigger(): Promise<void> {
-  const targets = filteredRecords.value
-  if (!targets.length || !window.confirm(`将筛选出的 ${targets.length} 张影像批量标记为假触发并审核？`)) return
-  const timestamp = new Date().toISOString()
-  const updated = targets.map((record) => ({
-    ...record,
-    annotation: {
-      verified: true,
-      isFalseTrigger: true,
-      category: 'false-trigger' as const,
-      annotatedBy: form.annotatedBy.trim() || '未填写',
-      annotatedAt: timestamp,
-    },
-    status: 'reviewed' as const,
-  }))
-  if (!await persistImages(updated)) return
-  records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
-  if (currentProject.value) {
-    projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
-  }
-  notify(`已将 ${updated.length} 张影像标记为假触发。`)
-}
-
-async function batchClearAnnotations(): Promise<void> {
-  const targets = filteredRecords.value.filter((record) => record.annotation)
-  if (!targets.length || !window.confirm(`清除筛选结果中 ${targets.length} 张影像的标注？此操作无法撤销。`)) return
-  const updated = targets.map((record) => ({
-    ...record,
-    annotation: null,
-    status: record.detections.length ? 'detected' as const : 'unprocessed' as const,
-  }))
-  if (!await persistImages(updated)) return
-  records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
-  if (currentProject.value) {
-    projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
-  }
-  notify(`已清除 ${updated.length} 张影像的标注。`)
-}
-
-async function batchEditNotes(): Promise<void> {
-  const targets = filteredRecords.value.filter((record) => record.annotation)
-  if (!targets.length) return
-  const notes = window.prompt(`为筛选结果中的 ${targets.length} 条已标注影像设置备注：`, '')
-  if (notes === null) return
-  const updated = targets.map((record) => ({
-    ...record,
-    annotation: { ...record.annotation!, notes: notes.trim() || undefined },
-  }))
-  if (!await persistImages(updated)) return
-  records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
-  notify(`已更新 ${updated.length} 条影像的备注。`)
-}
-
-async function runDetection(targets: ImageRecord[] = currentRecord.value ? [currentRecord.value] : []): Promise<void> {
-  if (!targets.length) return
-  if (busy.value) {
-    showError('当前推理任务尚未结束。')
-    return
-  }
-  busy.value = true
-  detectionPaused.value = false
-  detectionCancelled.value = false
-  detectionProgress.value = 0
-  detectionTotal.value = targets.length
-  failedDetectionIds.value = []
-  for (const record of targets) {
-    if (detectionCancelled.value) break
-    while (detectionPaused.value && !detectionCancelled.value) await new Promise((resolve) => window.setTimeout(resolve, 200))
-    if (detectionCancelled.value) break
-    if (!hasImageSource(record)) {
-      failedDetectionIds.value.push(record.id)
-      detectionProgress.value += 1
-      continue
-    }
-    try {
-      const image = await loadImageBlob(record)
-      if (!image) {
-        failedDetectionIds.value.push(record.id)
-        detectionProgress.value += 1
-        continue
-      }
-      const response = await fetch(`${detectorUrl.value.replace(/\/+$/, '')}/api/detect`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/jpeg' },
-        body: image,
-      })
-      if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`)
-      const result = await response.json() as { detections?: ImageRecord['detections'] }
-      if (!Array.isArray(result.detections)) throw new Error('推理服务返回了无效结果。')
-      const targetCategory = record.id === currentRecord.value?.id
-        ? form.category
-        : record.annotation?.category ?? 'animal'
-      const confidenceThreshold = targetCategory === 'animal' ? speciesConfidenceThreshold.value : 0
-      const detections = result.detections.filter((item) => {
-        if (targetCategory !== 'animal' || item.category !== 'animal') return true
-        const confidence = speciesNetConfidence(item)
-        return confidence !== undefined && Number.isFinite(confidence) && confidence >= confidenceThreshold
-      })
-      const updated: ImageRecord = { ...record, detections, status: 'detected' }
-      if (!await persistImages([updated])) {
-        failedDetectionIds.value.push(record.id)
-        detectionProgress.value += 1
-        continue
-      }
-      records.value = records.value.map((item) => item.id === record.id ? updated : item)
-    } catch (error) {
-      failedDetectionIds.value.push(record.id)
-      if (failedDetectionIds.value.length === 1) showError(`推理失败：${messageOf(error)}`)
-    }
-    detectionProgress.value += 1
-  }
-  busy.value = false
-  if (detectionCancelled.value) notify('推理任务已取消，已完成结果已保存。')
-  else if (!failedDetectionIds.value.length) notify(`推理完成：${detectionProgress.value} / ${detectionTotal.value}。`)
-  else if (failedDetectionIds.value.length > 1) showError(`${failedDetectionIds.value.length} 张影像推理失败，可重试。`)
-}
-
-function applySpeciesSuggestion(detection: Detection): void {
-  const suggestion = detection.speciesPrediction
-  if (!suggestion) return
-  const chineseName = chineseSpeciesName(suggestion)
-  form.category = 'animal'
-  form.taxonName = chineseName || ''
-  form.englishName = englishSpeciesName(suggestion)
-  form.scientificName = suggestion.scientificName || ''
-  notify(chineseName
-    ? '已填入中文俗名、英文俗名和学名；请人工核验后再保存。'
-    : '已填入英文俗名和学名；本地词表暂无中文名，请手动补充。')
-}
-
-function detectionLabel(detection: Detection): string {
-  if (form.category !== 'animal' || detection.category !== 'animal') {
-    return detectionCategoryNames[detection.category]
-  }
-
-  const annotationNames = [form.taxonName.trim(), form.englishName.trim()].filter(Boolean)
-  if (annotationNames.length) return annotationNames.join(' / ')
-
-  const speciesPrediction = detection.speciesPrediction
-  return speciesPrediction && speciesPrediction.confidence >= speciesConfidenceThreshold.value
-    ? bilingualSpeciesName(speciesPrediction)
-    : detectionCategoryNames.animal
-}
-
-function speciesNetConfidence(detection: Detection): number | undefined {
-  if (typeof detection.speciesNetConfidence === 'number' && Number.isFinite(detection.speciesNetConfidence)) {
-    return detection.speciesNetConfidence
-  }
-  if (detection.category === 'animal' && detection.speciesPrediction) {
-    return detection.speciesPrediction.confidence
-  }
-  return undefined
-}
-
-function detectorConfidence(detection: Detection): number | undefined {
-  const confidence = detection.detectorConfidence ?? detection.confidence
-  return typeof confidence === 'number' && Number.isFinite(confidence) ? confidence : undefined
-}
-
-function detectionOverlayLabel(detection: Detection): string {
-  const label = detectionLabel(detection)
-  const confidence = form.category === 'animal' && detection.category === 'animal'
-    ? speciesNetConfidence(detection)
-    : detectorConfidence(detection)
-  return confidence === undefined ? label : `${label} ${confidencePercent(confidence)}`
-}
-
-async function checkDetector(): Promise<void> {
-  try {
-    const response = await fetch(`${detectorUrl.value.replace(/\/+$/, '')}/api/health`)
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const health = await response.json() as { ok?: boolean; model_version?: string }
-    notify(health.ok ? `推理服务已连接：${health.model_version || '模型就绪'}` : '推理服务未就绪。')
-  } catch (error) {
-    showError(`无法连接本地推理服务：${messageOf(error)}`)
-  }
-}
-
-function goToNext(): void {
-  currentIndex.value = Math.min(currentIndex.value + 1, filteredRecords.value.length - 1)
-}
-
-function goToPrevious(): void {
-  currentIndex.value = Math.max(currentIndex.value - 1, 0)
-}
-
-function goToRecord(recordId?: string): void {
-  if (!recordId) return
-  const index = filteredRecords.value.findIndex((record) => record.id === recordId)
-  if (index >= 0) currentIndex.value = index
-  view.value = 'review'
-}
-
-function updateImageAspectRatio(event: Event): void {
-  const image = event.currentTarget
-  if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) return
-  currentImageAspectRatio.value = image.naturalWidth / image.naturalHeight
-  updateImageCanvasSize()
-}
-
-function updateImageCanvasSize(): void {
-  const bounds = imageCanvasElement.value?.getBoundingClientRect()
-  if (!bounds) return
-  imageCanvasSize.value = { width: bounds.width, height: bounds.height }
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (view.value !== 'review' || showProjectForm.value || isEditingTarget(event.target)) return
-  if (event.code === 'Space') {
-    event.preventDefault()
-    void saveAnnotation(true)
-  } else if (event.key.toLowerCase() === 'd') {
-    form.category = 'false-trigger'
-    void saveAnnotation(true)
-  } else if (event.key.toLowerCase() === 'a') {
-    form.category = 'animal'
-    document.getElementById('taxon-name')?.focus()
-  } else if (event.key.toLowerCase() === 'p') {
-    form.category = 'person'
-  } else if (event.key.toLowerCase() === 'v') {
-    form.category = 'vehicle'
-  } else if (event.key === 'ArrowLeft') {
-    event.preventDefault()
-    goToPrevious()
-  } else if (event.key === 'ArrowRight') {
-    event.preventDefault()
-    goToNext()
-  } else if (event.key.toLowerCase() === 's') {
-    event.preventDefault()
-    void saveAnnotation()
-  }
-}
-
-function isEditingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
-}
-
-async function deleteCurrentProject(): Promise<void> {
-  const project = currentProject.value
-  if (!project || !window.confirm(`确定删除项目「${project.name}」及其全部本地元数据吗？原始影像文件不会被删除。`)) return
-  try {
-    await deleteProject(project.id)
-  } catch (error) {
-    showError(`删除项目失败：${messageOf(error)}`)
-    return
-  }
-  projects.value = projects.value.filter((item) => item.id !== project.id)
-  currentProject.value = null
-  records.value = []
-  view.value = 'overview'
-  notify('项目及其本地元数据已删除。')
-}
-
-async function deleteCurrentImage(): Promise<void> {
-  const record = currentRecord.value
-  const project = currentProject.value
-  if (!record || !project) return
-  if (busy.value) {
-    showError('推理任务运行期间不能删除影像。')
-    return
-  }
-  if (!window.confirm(`确定删除「${record.fileName}」的本地记录、检测结果和标注吗？原始影像文件不会被删除。`)) return
-
-  try {
-    await deleteImageRecord(record.id)
-  } catch (error) {
-    showError(`删除影像记录失败：${messageOf(error)}`)
-    return
-  }
-
-  localFiles.delete(record.id)
-  failedDetectionIds.value = failedDetectionIds.value.filter((id) => id !== record.id)
-  records.value = records.value.filter((item) => item.id !== record.id)
-  currentIndex.value = Math.max(0, Math.min(currentIndex.value, filteredRecords.value.length - 1))
-  projectStats.value[project.id] = { images: records.value.length, reviewed: reviewedRecords.value }
-  notify('影像记录及其检测结果和标注已删除；原始影像文件未删除。')
-}
-
-async function loadDemoProject(): Promise<void> {
-  const project: Project = {
-    id: crypto.randomUUID(),
-    name: '山地森林红外相机调查 · 演示',
-    lead: 'Wild Sift Demo',
-    year: 2025,
-    region: '示例保护地 · 北部样区',
-    notes: '合成演示元数据，不含真实保护区影像。',
-    createdAt: new Date().toISOString(),
-    sites: [
-      { siteId: 'ST-01', siteName: '溪谷林道', lon: 104.12, lat: 29.61, habitat: '常绿阔叶林', deploymentStart: '2025-07-12T00:00:00Z', deploymentEnd: '2025-07-15T23:59:59Z' },
-      { siteId: 'ST-02', siteName: '山脊鞍部', lon: 104.28, lat: 29.73, habitat: '针阔混交林', deploymentStart: '2025-07-12T00:00:00Z', deploymentEnd: '2025-07-15T23:59:59Z' },
-      { siteId: 'ST-03', siteName: '竹林边缘', lon: 104.42, lat: 29.55, habitat: '竹林', deploymentStart: '2025-07-12T00:00:00Z', deploymentEnd: '2025-07-15T23:59:59Z' },
-      { siteId: 'ST-04', siteName: '河岸兽径', lon: 104.34, lat: 29.43, habitat: '河谷灌丛', deploymentStart: '2025-07-12T00:00:00Z', deploymentEnd: '2025-07-15T23:59:59Z' },
-    ],
-    timezoneOffset: 'Z',
-    samplingDesign: 'opportunistic',
-  }
-  const demoRecords: ImageRecord[] = Array.from({ length: 28 }, (_, index) => {
-    const time = new Date(Date.UTC(2025, 6, 12 + Math.floor(index / 8), 3 + index % 12, (index * 7) % 60))
-    const animal = index % 5 !== 0
-    const reviewed = index % 4 !== 1
-    const site = project.sites[index % project.sites.length]
-    const annotation: Annotation | null = reviewed ? {
-      verified: true,
-      isFalseTrigger: !animal,
-      category: animal ? 'animal' : 'false-trigger',
-      taxonName: animal ? ['豹猫', '赤麂', '野猪', '中华鬣羚'][index % 4] : undefined,
-      englishName: animal ? ['leopard cat', 'Indian muntjac', 'wild boar', 'Chinese serow'][index % 4] : undefined,
-      scientificName: animal ? ['Prionailurus bengalensis', 'Muntiacus vaginalis', 'Sus scrofa', 'Capricornis milneedwardsii'][index % 4] : undefined,
-      count: animal ? (index % 3) + 1 : undefined,
-      individualId: undefined,
-      notes: animal ? '沿兽径快速通过' : '树枝摆动导致触发',
-      annotatedBy: '演示标注员',
-      annotatedAt: time.toISOString(),
-    } : null
-    return {
-      id: crypto.randomUUID(),
-      projectId: project.id,
-      fileName: `CAM${String(index % 4 + 1).padStart(2, '0')}_${time.toISOString().replaceAll(/[-:TZ.]/g, '').slice(0, 14)}.JPG`,
-      filePath: `CAM${String(index % 4 + 1).padStart(2, '0')}/2025-07/${String(index).padStart(4, '0')}.JPG`,
-      captureTime: time.toISOString().slice(0, 19),
-      cameraId: `CAM${String(index % 4 + 1).padStart(2, '0')}`,
-      siteId: site.siteId,
-      detections: animal ? [{ bbox: [0.2, 0.18, 0.75, 0.82], category: 'animal', speciesNetConfidence: 0.72 + (index % 20) / 100 }] : [],
-      annotation,
-      status: reviewed ? 'reviewed' : 'detected',
-      importedAt: new Date().toISOString(),
-    }
-  })
-  await importProject(project, demoRecords)
-  projects.value = [project, ...projects.value]
-  projectStats.value[project.id] = { images: demoRecords.length, reviewed: demoRecords.filter((record) => record.annotation?.verified).length }
-  await openProject(project)
-  notify('演示项目已载入；这是用于体验流程的合成元数据。')
-}
-
-async function restoreBackup(event: Event): Promise<void> {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  try {
-    const payload = JSON.parse(await file.text()) as { format?: string; schemaVersion?: number; project?: Project; images?: ImageRecord[] }
-    if (payload.format !== 'wild-sift-project' || payload.schemaVersion !== 1 || !payload.project || !Array.isArray(payload.images)) {
-      throw new Error('备份格式或版本不受支持。')
-    }
-    await importProject(payload.project, payload.images)
-    const project = payload.project
-    projects.value = [project, ...projects.value.filter((item) => item.id !== project.id)]
-    await openProject(project)
-    await refreshProjectStats()
-    notify('项目备份已恢复。请重新选择原始影像以恢复预览和推理；备份不包含本机路径。')
-  } catch (error) {
-    showError(`备份导入失败：${messageOf(error)}`)
-  }
-  ;(event.target as HTMLInputElement).value = ''
-}
-
-function loadMapRuntime(): Promise<typeof import('maplibre-gl')> {
-  if (!mapRuntimePromise) {
-    mapRuntimePromise = Promise.all([
-      import('maplibre-gl'),
-      import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
-      import('pmtiles'),
-    ]).then(([maplibregl, worker, pmtiles]) => {
-      maplibregl.setWorkerUrl(worker.default)
-      pmtilesProtocol = new pmtiles.Protocol()
-      maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile)
-      return maplibregl
-    }).catch((error: unknown) => {
-      mapRuntimePromise = null
-      throw error
-    })
-  }
-  return mapRuntimePromise
-}
-
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function pmtilesVectorLayerIds(metadata: unknown): string[] {
-  if (!isObjectRecord(metadata) || !Array.isArray(metadata.vector_layers)) return []
-  return metadata.vector_layers.flatMap((layer) =>
-    isObjectRecord(layer) && typeof layer.id === 'string' ? [layer.id] : [],
-  )
-}
-
-function pmtilesAttribution(metadata: unknown, isProtomapsBasemap: boolean): string {
-  if (isObjectRecord(metadata) && typeof metadata.attribution === 'string' && metadata.attribution.trim()) {
-    const attribution = metadata.attribution
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&copy;|&#169;/gi, '©')
-      .replace(/&amp;/gi, '&')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-    return isProtomapsBasemap && !attribution.toLowerCase().includes('protomaps')
-      ? `${attribution} · © Protomaps`
-      : attribution
-  }
-  return isProtomapsBasemap
-    ? '© Protomaps · © OpenStreetMap contributors'
-    : '请遵循 PMTiles 文件的数据署名要求。'
-}
-
-function genericVectorLayers(sourceLayers: string[]): MapStyleLayer[] {
-  const fillLayers: MapStyleLayer[] = []
-  const lineLayers: MapStyleLayer[] = []
-  const pointLayers: MapStyleLayer[] = []
-  sourceLayers.forEach((sourceLayer, index) => {
-    const id = `offline-${index}-${sourceLayer.replace(/[^a-zA-Z0-9_-]/g, '-')}`
-    const lowerName = sourceLayer.toLowerCase()
-    const waterLayer = /water|lake|ocean|river/.test(lowerName)
-    const greenLayer = /earth|landcover|landuse|forest|wood|park|grass/.test(lowerName)
-    fillLayers.push({
-      id: `${id}-fill`,
-      type: 'fill',
-      source: 'offline-basemap',
-      'source-layer': sourceLayer,
-      filter: ['==', '$type', 'Polygon'],
-      paint: {
-        'fill-color': waterLayer ? '#c3dce6' : greenLayer ? '#d9e7d2' : '#e8e5dc',
-        'fill-opacity': 0.9,
-        'fill-outline-color': '#cbd3c8',
-      },
-    })
-    lineLayers.push({
-      id: `${id}-line`,
-      type: 'line',
-      source: 'offline-basemap',
-      'source-layer': sourceLayer,
-      filter: ['==', '$type', 'LineString'],
-      paint: {
-        'line-color': waterLayer ? '#91bdcc' : '#b4aa95',
-        'line-width': 1.2,
-      },
-    })
-    pointLayers.push({
-      id: `${id}-point`,
-      type: 'circle',
-      source: 'offline-basemap',
-      'source-layer': sourceLayer,
-      filter: ['==', '$type', 'Point'],
-      paint: {
-        'circle-radius': 3,
-        'circle-color': '#71856f',
-        'circle-stroke-width': 1,
-        'circle-stroke-color': '#fff',
-      },
-    })
-  })
-  return [...fillLayers, ...lineLayers, ...pointLayers]
-}
-
-function basemapLabelLayer(layer: MapStyleLayer): MapStyleLayer | undefined {
-  if (layer.type !== 'symbol') return layer
-  if (!layer.layout?.['text-field']) return undefined
-  const layout = { ...layer.layout }
-  delete layout['icon-image']
-  delete layout['icon-size']
-  delete layout['icon-padding']
-  delete layout['icon-rotation-alignment']
-  delete layout['icon-rotate']
-  return { ...layer, layout }
-}
-
-async function createMapStyle(): Promise<MapStyle> {
-  const sources: MapStyle['sources'] = {}
-  const layers: MapStyle['layers'] = [
-    { id: 'background', type: 'background', paint: { 'background-color': '#eef2ea' } },
-  ]
-  const style: MapStyle = { version: 8, sources, layers }
-  const localMap = localPMTilesMap.value
-  if (!localMap) return style
-
-  const url = `pmtiles://${localMap.archiveKey}`
-  const { TileType } = await import('pmtiles')
-  if ([TileType.Png, TileType.Jpeg, TileType.Webp, TileType.Avif].includes(localMap.tileType)) {
-    sources['offline-basemap'] = {
-      type: 'raster',
-      url,
-      tileSize: 256,
-      attribution: localMap.attribution,
-    }
-    layers.push({ id: 'offline-raster', type: 'raster', source: 'offline-basemap' })
-  } else {
-    const sourceId = localMap.isProtomapsBasemap ? 'protomaps' : 'offline-basemap'
-    sources[sourceId] = { type: 'vector', url, attribution: localMap.attribution }
-    if (localMap.isProtomapsBasemap) {
-      const { layers: basemapLayers, namedFlavor } = await import('@protomaps/basemaps')
-      const fontBaseUrl = new URL(`${import.meta.env.BASE_URL}fonts/`, window.location.href).href
-      style.glyphs = `${fontBaseUrl}{fontstack}/{range}.pbf`
-      layers.push(
-        ...basemapLayers(sourceId, namedFlavor('light'), { lang: 'zh' })
-          .filter((layer) => layer.id !== 'background')
-          .flatMap((layer) => {
-            const labelLayer = basemapLabelLayer(layer)
-            return labelLayer ? [labelLayer] : []
-          }),
-      )
-    } else {
-      layers.push(...genericVectorLayers(localMap.vectorLayerIds))
-    }
-  }
-  return style
-}
-
-async function refreshMap(): Promise<void> {
-  if (view.value !== 'map') return
-  map?.remove()
-  map = null
-  await nextTick()
-  await createMap()
-}
-
-async function inspectPMTilesFile(file: File, isDefault: boolean): Promise<LocalPMTilesMap> {
-  if (!/\.pmtiles$/i.test(file.name)) {
-    throw new Error('请选择 .pmtiles 格式的离线地图文件。')
-  }
-  await loadMapRuntime()
-  const { FileSource, PMTiles, TileType } = await import('pmtiles')
-  const fileSource = new FileSource(file)
-  const archiveKey = `local-${crypto.randomUUID()}`
-  const archive = new PMTiles({
-    getKey: () => archiveKey,
-    getBytes: (offset, length) => fileSource.getBytes(offset, length),
-  })
-  const header = await archive.getHeader()
-  const isRaster = [TileType.Png, TileType.Jpeg, TileType.Webp, TileType.Avif].includes(header.tileType)
-  const isVector = header.tileType === TileType.Mvt
-  if (!isRaster && !isVector) {
-    throw new Error(header.tileType === TileType.Mlt
-      ? '当前地图渲染器暂不支持 MLT 瓦片，请选择栅格瓦片或 MVT 矢量瓦片。'
-      : '该 PMTiles 文件不是支持的栅格或 MVT 矢量地图瓦片。')
-  }
-  const metadata = header.jsonMetadataLength ? await archive.getMetadata() : undefined
-  const vectorLayerIds = isVector ? pmtilesVectorLayerIds(metadata) : []
-  if (isVector && !vectorLayerIds.length) {
-    throw new Error('矢量 PMTiles 缺少 vector_layers 元数据，无法自动绘制。')
-  }
-  const layerSet = new Set(vectorLayerIds)
-  const isProtomapsBasemap = ['earth', 'landcover', 'landuse', 'roads', 'water', 'buildings']
-    .every((layer) => layerSet.has(layer))
-  return {
-    fileName: file.name,
-    isDefault,
-    archiveKey,
-    archive,
-    header,
-    tileType: header.tileType,
-    vectorLayerIds,
-    isProtomapsBasemap,
-    attribution: pmtilesAttribution(metadata, isProtomapsBasemap),
-  }
-}
-
-function activatePMTilesMap(selectedMap: LocalPMTilesMap): void {
-  if (!pmtilesProtocol) throw new Error('PMTiles 协议尚未初始化。')
-  const previousMap = localPMTilesMap.value
-  if (previousMap) pmtilesProtocol.tiles.delete(previousMap.archiveKey)
-  localPMTilesMap.value = selectedMap
-  pmtilesProtocol.add(selectedMap.archive)
-}
-
-async function loadDefaultPMTiles(): Promise<void> {
-  if (defaultPMTilesAttempted || localPMTilesMap.value) return
-  defaultPMTilesAttempted = true
-  defaultPMTilesLoading.value = true
-  try {
-    const url = new URL(`${import.meta.env.BASE_URL}default-china.pmtiles`, window.location.href)
-    const response = await fetch(url)
-    if (!response.ok) throw new Error(`HTTP ${response.status}: ${url.pathname}`)
-    const file = new File([await response.blob()], 'default-china.pmtiles', { type: 'application/octet-stream' })
-    activatePMTilesMap(await inspectPMTilesFile(file, true))
-  } catch (error) {
-    defaultPMTilesAttempted = false
-    throw error
-  } finally {
-    defaultPMTilesLoading.value = false
-  }
-}
-
-async function loadLocalMap(event: Event): Promise<void> {
-  const input = event.currentTarget
-  if (!(input instanceof HTMLInputElement)) return
-  const file = input.files?.[0]
-  if (!file) return
-
-  try {
-    if (defaultPMTilesLoading.value) throw new Error('默认离线地图仍在加载，请稍后再试。')
-    activatePMTilesMap(await inspectPMTilesFile(file, false))
-    defaultPMTilesAttempted = true
-    await refreshMap()
-    if (map) notify(`已加载本地 PMTiles 地图：${file.name}`)
-  } catch (error) {
-    showError(`本地地图加载失败：${messageOf(error)}`)
-  } finally {
-    input.value = ''
-  }
-}
-
-async function clearLocalMap(): Promise<void> {
-  const previousMap = localPMTilesMap.value
-  if (!previousMap) return
-  localPMTilesMap.value = null
-  pmtilesProtocol?.tiles.delete(previousMap.archiveKey)
-  await refreshMap()
-  if (map) notify('本地底图已卸载。')
-}
-
-async function createMap(): Promise<void> {
-  if (!mapElement.value || map) return
-  try {
-    if (!localPMTilesMap.value && !defaultPMTilesAttempted) {
-      try {
-        await loadDefaultPMTiles()
-      } catch (error) {
-        showError(`默认离线地图加载失败：${messageOf(error)}`)
-      }
-    }
-    const maplibregl = await loadMapRuntime()
-    const localMapCenter = localPMTilesMap.value?.header
-    const projectSite = currentProject.value?.sites.find((site) => {
-      if (!localMapCenter) return true
-      return site.lon >= localMapCenter.minLon
-        && site.lon <= localMapCenter.maxLon
-        && site.lat >= localMapCenter.minLat
-        && site.lat <= localMapCenter.maxLat
-    })
-    const defaultMapHeader = localPMTilesMap.value?.isDefault ? localPMTilesMap.value.header : null
-    const requestedZoom = projectSite
-      ? Math.min(7, localMapCenter?.maxZoom ?? 7)
-      : localMapCenter?.centerZoom ?? 4
-    const style = await createMapStyle()
-    if (!mapElement.value || map) return
-    map = new maplibregl.Map({
-      container: mapElement.value,
-      style,
-      center: projectSite
-        ? [projectSite.lon, projectSite.lat]
-        : localMapCenter
-          ? [localMapCenter.centerLon, localMapCenter.centerLat]
-          : [104.1, 30.7],
-      zoom: defaultMapHeader
-        ? Math.min(defaultMapHeader.maxZoom, Math.max(defaultMapHeader.minZoom, requestedZoom))
-        : requestedZoom,
-      minZoom: defaultMapHeader?.minZoom,
-      maxZoom: defaultMapHeader ? DEFAULT_MAP_MAX_ZOOM : undefined,
-      attributionControl: false,
-    })
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-    map.on('load', () => {
-      if (!map) return
-      map.addSource('sites', { type: 'geojson', data: toFeatureCollection(mapSites.value) })
-      map.addLayer({
-        id: 'site-points',
-        type: 'circle',
-        source: 'sites',
-        paint: {
-          'circle-radius': 9,
-          'circle-color': ['case', ['get', 'hasReviewed'], '#37634d', '#d2a15c'],
-          'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
-        },
-      })
-      map.on('click', 'site-points', (event) => {
-        const feature = event.features?.[0]
-        const siteId = feature?.properties?.siteId
-        if (typeof siteId === 'string') {
-          selectedSite.value = siteId
-          siteFilter.value = siteId
-          view.value = 'review'
-        }
-      })
-      map.on('mouseenter', 'site-points', () => { if (map) map.getCanvas().style.cursor = 'pointer' })
-      map.on('mouseleave', 'site-points', () => { if (map) map.getCanvas().style.cursor = '' })
-    })
-  } catch (error) {
-    showError(`地图初始化失败：${messageOf(error)}`)
-  }
-}
-
-function toFeatureCollection(sites: typeof mapSites.value): GeoJSON.FeatureCollection<GeoJSON.Point> {
-  return {
-    type: 'FeatureCollection',
-    features: sites.map((site) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [site.lon, site.lat] },
-      properties: { siteId: site.siteId, siteName: site.siteName, hasReviewed: site.hasReviewed },
-    })),
-  }
-}
-
-function focusSite(site: Site): void {
-  selectedSite.value = site.siteId
-  const activeMap = map
-  if (activeMap) activeMap.flyTo({ center: [site.lon, site.lat], zoom: Math.max(activeMap.getZoom(), 8) })
-}
-
-async function exportSafely(kind: 'camtrap' | 'dwca' | 'excel' | 'backup'): Promise<void> {
-  if (!currentProject.value) return
-  try {
-    const { exportBackup, exportCamtrap, exportDwca, exportWorkbook } = await import('./exports')
-    if (kind === 'camtrap') await exportCamtrap(currentProject.value, records.value)
-    else if (kind === 'dwca') await exportDwca(currentProject.value, records.value)
-    else if (kind === 'excel') await exportWorkbook(currentProject.value, records.value)
-    else await exportBackup(currentProject.value, records.value)
-    notify('导出文件已生成；包内不包含原始影像。')
-  } catch (error) {
-    showError(`导出失败：${messageOf(error)}`)
-  }
-}
-
-function notify(message: string): void {
-  errorMessage.value = ''
-  notice.value = message
+onBeforeUnmount(() => {
   window.clearTimeout(noticeTimer)
-  noticeTimer = window.setTimeout(() => { notice.value = '' }, 5000)
-}
+})
 
-function showError(message: string): void {
-  notice.value = ''
-  errorMessage.value = message
-  window.clearTimeout(noticeTimer)
-  noticeTimer = window.setTimeout(() => { errorMessage.value = '' }, 8000)
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function isExportableTimestamp(value: string): boolean {
-  return isValidIsoDateTime(value)
+async function editSite(site: Site): Promise<void> {
+  const longitude = window.prompt(`修正 ${site.siteName} 的经度（WGS84）`, String(site.lon))
+  if (longitude === null) return
+  const latitude = window.prompt(`修正 ${site.siteName} 的纬度（WGS84）`, String(site.lat))
+  if (latitude === null) return
+  const lon = Number(longitude)
+  const lat = Number(latitude)
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) {
+    showError('坐标无效。经度范围为 -180 至 180，纬度范围为 -90 至 90。')
+    return
+  }
+  const project = currentProject.value
+  if (!project) return
+  const updatedProject = {
+    ...project,
+    sites: project.sites.map((item) => item.siteId === site.siteId ? { ...item, lon, lat } : item),
+  }
+  if (!await persistProject(updatedProject)) return
+  currentProject.value = updatedProject
+  projects.value = projects.value.map((item) => item.id === updatedProject.id ? updatedProject : item)
+  moveToSite({ ...site, lon, lat })
+  notify(`已更新位点 ${site.siteName} 的坐标。`)
 }
 
 function formatDate(value: string): string {
@@ -1356,11 +227,7 @@ function formatTime(value?: string): string {
   return value.replace('T', ' ')
 }
 
-function confidencePercent(value: number): string {
-  return `${Math.round(value * 100)}%`
-}
-
-const navItems: { key: View; label: string; symbol: string }[] = [
+const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
   { key: 'overview', label: '项目概览', symbol: '◫' },
   { key: 'review', label: '影像审核', symbol: '▧' },
   { key: 'map', label: '位点地图', symbol: '⌖' },

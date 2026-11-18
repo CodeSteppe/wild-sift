@@ -1,0 +1,72 @@
+import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset } from './parsing'
+import type { ImageRecord, Project } from './types'
+
+export interface QualityIssue {
+  title: string
+  detail: string
+  recordId?: string
+  type: string
+}
+
+export function findQualityIssues(records: ImageRecord[], project: Project | null): QualityIssue[] {
+  const issues: QualityIssue[] = []
+  for (const site of project?.sites ?? []) {
+    if (!Number.isFinite(site.lon) || !Number.isFinite(site.lat) || Math.abs(site.lon) > 180 || Math.abs(site.lat) > 90) {
+      issues.push({ title: `位点 ${site.siteName} 坐标无效`, detail: '请检查经纬度是否为 WGS84。', type: 'site' })
+    }
+    if (!site.deploymentStart || !site.deploymentEnd) {
+      issues.push({ title: `位点 ${site.siteName} 缺少布设起止时间`, detail: 'Camtrap DP 布设表要求填写布设开始和结束时间。', type: 'deployment' })
+    } else if (!isValidIsoDateTime(site.deploymentStart) || !isValidIsoDateTime(site.deploymentEnd)) {
+      issues.push({ title: `位点 ${site.siteName} 的布设时间格式无效`, detail: '请提供有效的 ISO 8601 日期时间。', type: 'deployment' })
+    }
+  }
+  const projectTimezone = project?.timezoneOffset
+  const timestamps = [
+    ...records.map((record) => record.captureTime),
+    ...(project?.sites ?? []).flatMap((site) => [site.deploymentStart, site.deploymentEnd]),
+  ].filter((value): value is string => Boolean(value))
+  const needsTimezone = timestamps.some((value) => !hasTimezoneSuffix(value))
+  if (needsTimezone && !isValidTimezoneOffset(projectTimezone)) {
+    issues.push({
+      title: projectTimezone ? '项目时区格式无效' : '项目未设置相机时区',
+      detail: '无时区的时间需要明确设置有效的 UTC 偏移；请勿猜测时区。',
+      type: 'timezone',
+    })
+  }
+  for (const record of records) {
+    if (!record.captureTime) issues.push({ title: `${record.fileName} 缺少拍摄时间`, detail: '文件名规则未识别时间，可在审核区手动补充。', recordId: record.id, type: 'metadata' })
+    else if (!isValidIsoDateTime(record.captureTime)) issues.push({ title: `${record.fileName} 拍摄时间格式无效`, detail: '请检查时间是否为有效的 ISO 8601 日期时间。', recordId: record.id, type: 'metadata' })
+    else if (Date.parse(record.captureTime) > Date.now() + 86400000) issues.push({ title: `${record.fileName} 拍摄时间在未来`, detail: record.captureTime, recordId: record.id, type: 'time' })
+    if (record.annotation?.verified && !record.annotation.isFalseTrigger && !record.siteId) {
+      issues.push({ title: `${record.fileName} 尚未绑定位点`, detail: '人工复核记录缺少位点关联。', recordId: record.id, type: 'site' })
+    }
+    if (record.annotation?.verified && record.annotation.category === 'animal' && !record.annotation.scientificName) {
+      issues.push({ title: `${record.fileName} 缺少学名`, detail: '补充学名有助于分类学匹配和 DwC-A 导出。', recordId: record.id, type: 'taxon' })
+    }
+  }
+  const sorted = [...records].filter((record) => record.cameraId && record.captureTime).sort((a, b) => a.captureTime!.localeCompare(b.captureTime!))
+  for (let index = 1; index < sorted.length; index += 1) {
+    const previous = sorted[index - 1]
+    const current = sorted[index]
+    if (previous.cameraId === current.cameraId && Math.abs(Date.parse(current.captureTime!) - Date.parse(previous.captureTime!)) < 1000) {
+      issues.push({ title: `疑似重复记录：${current.fileName}`, detail: `相机 ${current.cameraId} 在 1 秒内有多张影像。`, recordId: current.id, type: 'duplicate' })
+    }
+  }
+  const byCamera = new Map<string, ImageRecord[]>()
+  for (const record of records) {
+    if (!record.cameraId) continue
+    byCamera.set(record.cameraId, [...(byCamera.get(record.cameraId) ?? []), record])
+  }
+  for (const [cameraId, cameraRecords] of byCamera) {
+    let run: ImageRecord[] = []
+    for (const record of [...cameraRecords].sort((a, b) => (a.captureTime || '').localeCompare(b.captureTime || ''))) {
+      if (record.annotation?.isFalseTrigger) run.push(record)
+      else {
+        if (run.length >= 20) issues.push({ title: `${cameraId} 有 ${run.length} 张连续假触发`, detail: '连续空拍只作提示，不会阻止导出。', recordId: run[0].id, type: 'empty-run' })
+        run = []
+      }
+    }
+    if (run.length >= 20) issues.push({ title: `${cameraId} 有 ${run.length} 张连续假触发`, detail: '连续空拍只作提示，不会阻止导出。', recordId: run[0].id, type: 'empty-run' })
+  }
+  return issues
+}
