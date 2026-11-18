@@ -340,6 +340,8 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
 .page-title-row { align-items: center; margin-bottom: 24px; }
 .page-title-row h1 { margin: 8px 0 6px; font-size: 25px; }
 .page-title-row .page-intro { font-size: 11px; }
+.map-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.map-actions .button-text { min-height: 36px; padding: 0 8px; }
 .map-layout { min-height: 420px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
 .map-panel { min-height: 420px; position: relative; overflow: hidden; border: 1px solid #e3e9e2; border-radius: 10px; background-color: #eef2ea; background-image: linear-gradient(#ffffff25 1px, transparent 1px), linear-gradient(90deg, #ffffff25 1px, transparent 1px); background-size: 33px 33px; }
 .map-canvas { width: 100%; height: 100%; min-height: 420px; }
@@ -372,7 +374,8 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
 .site-info small { color: #99a39b; font-size: 11px; }
 .site-info .coordinate-line { margin-top: 3px; color: #b0b8b1; font-size: 11px; }
 .site-count { min-width: 20px; padding: 3px 5px; border-radius: 9px; background: #f2f5f0; color: #77877a; text-align: center; font-size: 11px; }
-.map-note { padding: 10px; border-top: 1px solid #edf0ec; color: #9ca69e; font-size: 11px; line-height: 1.6; }
+.map-note { display: grid; gap: 4px; padding: 10px; border-top: 1px solid #edf0ec; color: #9ca69e; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.map-note b { color: #657369; font-weight: 600; }
 .site-list-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #91a092; text-align: center; }
 .site-list-empty span { font-size: 22px; }
 .site-list-empty p { margin-top: 8px; font-size: 11px; line-height: 1.7; }
@@ -517,6 +520,7 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
   .overview-grid { grid-template-columns: 1fr; }
   .import-panel { min-height: auto; }
   .map-layout { grid-template-columns: 1fr; }
+  .map-actions { justify-content: flex-start; }
   .site-list-panel { min-height: 180px; }
   .site-list { max-height: 220px; }
 }
@@ -561,6 +565,8 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
   .annotation-panel { min-height: 0; }
   .panel-scroll { max-height: 520px; }
   .page-title-row { flex-direction: row; align-items: center; }
+  .map-page .page-title-row { align-items: flex-start; flex-wrap: wrap; }
+  .map-actions { width: 100%; }
   .page-title-row h1 { font-size: 22px; }
   .page-title-row > .button { min-height: 32px; padding: 0 8px; font-size: 11px; }
   .map-page, .quality-page, .export-page { padding-top: 25px; }

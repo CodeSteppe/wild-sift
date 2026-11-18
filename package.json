@@ -12,9 +12,11 @@
     "electron:dist": "npm run build && node scripts/build-electron-backend.mjs && electron-builder"
   },
   "dependencies": {
+    "@protomaps/basemaps": "^5.7.2",
     "idb": "^8.0.2",
     "jszip": "^3.10.1",
     "maplibre-gl": "^6.18.0",
+    "pmtiles": "^4.5.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {

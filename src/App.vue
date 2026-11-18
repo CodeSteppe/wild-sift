@@ -1,12 +1,28 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import type { GeoJSONSource, Map as MapLibreMap, MapOptions } from 'maplibre-gl'
+import type { Header as PMTilesHeader, PMTiles as PMTilesArchive, Protocol as PMTilesProtocol, TileType as PMTilesTileType } from 'pmtiles'
 import { deleteImageRecord, deleteProject, importProject, listImages, listProjects, saveImages, saveProject } from './db'
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset, makeImageRecord, parseSitesCsv } from './parsing'
 import { bilingualSpeciesName, chineseSpeciesName, englishSpeciesName } from './speciesNames'
 import type { Annotation, AnnotationCategory, Detection, ImageRecord, Project, Site } from './types'
 
 type View = 'overview' | 'review' | 'map' | 'quality' | 'export'
+type MapStyle = Exclude<MapOptions['style'], string | undefined>
+type MapStyleLayer = MapStyle['layers'][number]
+const DEFAULT_MAP_MAX_ZOOM = 16
+
+interface LocalPMTilesMap {
+  fileName: string
+  isDefault: boolean
+  archiveKey: string
+  archive: PMTilesArchive
+  header: PMTilesHeader
+  tileType: PMTilesTileType
+  vectorLayerIds: string[]
+  isProtomapsBasemap: boolean
+  attribution: string
+}
 
 const detectionCategoryNames: Record<Detection['category'], string> = {
   animal: '动物 / animal',
@@ -39,9 +55,12 @@ const modalSiteFileInput = ref<HTMLInputElement | null>(null)
 const imageInput = ref<HTMLInputElement | null>(null)
 const directoryInput = ref<HTMLInputElement | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
+const mapFileInput = ref<HTMLInputElement | null>(null)
 const mapElement = ref<HTMLElement | null>(null)
 const imageCanvasElement = ref<HTMLDivElement | null>(null)
 const imageCanvasSize = ref({ width: 0, height: 0 })
+const localPMTilesMap = shallowRef<LocalPMTilesMap | null>(null)
+const defaultPMTilesLoading = ref(false)
 const fileVersion = ref(0)
 const currentFileUrl = ref('')
 const currentImageAspectRatio = ref<number | null>(null)
@@ -64,6 +83,9 @@ const failedDetectionIds = ref<string[]>([])
 const projectStats = ref<Record<string, { images: number; reviewed: number }>>({})
 let map: MapLibreMap | null = null
 let imageCanvasResizeObserver: ResizeObserver | null = null
+let mapRuntimePromise: Promise<typeof import('maplibre-gl')> | null = null
+let pmtilesProtocol: PMTilesProtocol | null = null
+let defaultPMTilesAttempted = false
 let noticeTimer = 0
 
 const projectForm = reactive({
@@ -929,24 +951,292 @@ async function restoreBackup(event: Event): Promise<void> {
   ;(event.target as HTMLInputElement).value = ''
 }
 
+function loadMapRuntime(): Promise<typeof import('maplibre-gl')> {
+  if (!mapRuntimePromise) {
+    mapRuntimePromise = Promise.all([
+      import('maplibre-gl'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
+      import('pmtiles'),
+    ]).then(([maplibregl, worker, pmtiles]) => {
+      maplibregl.setWorkerUrl(worker.default)
+      pmtilesProtocol = new pmtiles.Protocol()
+      maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile)
+      return maplibregl
+    }).catch((error: unknown) => {
+      mapRuntimePromise = null
+      throw error
+    })
+  }
+  return mapRuntimePromise
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function pmtilesVectorLayerIds(metadata: unknown): string[] {
+  if (!isObjectRecord(metadata) || !Array.isArray(metadata.vector_layers)) return []
+  return metadata.vector_layers.flatMap((layer) =>
+    isObjectRecord(layer) && typeof layer.id === 'string' ? [layer.id] : [],
+  )
+}
+
+function pmtilesAttribution(metadata: unknown, isProtomapsBasemap: boolean): string {
+  if (isObjectRecord(metadata) && typeof metadata.attribution === 'string' && metadata.attribution.trim()) {
+    const attribution = metadata.attribution
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&copy;|&#169;/gi, '©')
+      .replace(/&amp;/gi, '&')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    return isProtomapsBasemap && !attribution.toLowerCase().includes('protomaps')
+      ? `${attribution} · © Protomaps`
+      : attribution
+  }
+  return isProtomapsBasemap
+    ? '© Protomaps · © OpenStreetMap contributors'
+    : '请遵循 PMTiles 文件的数据署名要求。'
+}
+
+function genericVectorLayers(sourceLayers: string[]): MapStyleLayer[] {
+  const fillLayers: MapStyleLayer[] = []
+  const lineLayers: MapStyleLayer[] = []
+  const pointLayers: MapStyleLayer[] = []
+  sourceLayers.forEach((sourceLayer, index) => {
+    const id = `offline-${index}-${sourceLayer.replace(/[^a-zA-Z0-9_-]/g, '-')}`
+    const lowerName = sourceLayer.toLowerCase()
+    const waterLayer = /water|lake|ocean|river/.test(lowerName)
+    const greenLayer = /earth|landcover|landuse|forest|wood|park|grass/.test(lowerName)
+    fillLayers.push({
+      id: `${id}-fill`,
+      type: 'fill',
+      source: 'offline-basemap',
+      'source-layer': sourceLayer,
+      filter: ['==', '$type', 'Polygon'],
+      paint: {
+        'fill-color': waterLayer ? '#c3dce6' : greenLayer ? '#d9e7d2' : '#e8e5dc',
+        'fill-opacity': 0.9,
+        'fill-outline-color': '#cbd3c8',
+      },
+    })
+    lineLayers.push({
+      id: `${id}-line`,
+      type: 'line',
+      source: 'offline-basemap',
+      'source-layer': sourceLayer,
+      filter: ['==', '$type', 'LineString'],
+      paint: {
+        'line-color': waterLayer ? '#91bdcc' : '#b4aa95',
+        'line-width': 1.2,
+      },
+    })
+    pointLayers.push({
+      id: `${id}-point`,
+      type: 'circle',
+      source: 'offline-basemap',
+      'source-layer': sourceLayer,
+      filter: ['==', '$type', 'Point'],
+      paint: {
+        'circle-radius': 3,
+        'circle-color': '#71856f',
+        'circle-stroke-width': 1,
+        'circle-stroke-color': '#fff',
+      },
+    })
+  })
+  return [...fillLayers, ...lineLayers, ...pointLayers]
+}
+
+function basemapLabelLayer(layer: MapStyleLayer): MapStyleLayer | undefined {
+  if (layer.type !== 'symbol') return layer
+  if (!layer.layout?.['text-field']) return undefined
+  const layout = { ...layer.layout }
+  delete layout['icon-image']
+  delete layout['icon-size']
+  delete layout['icon-padding']
+  delete layout['icon-rotation-alignment']
+  delete layout['icon-rotate']
+  return { ...layer, layout }
+}
+
+async function createMapStyle(): Promise<MapStyle> {
+  const sources: MapStyle['sources'] = {}
+  const layers: MapStyle['layers'] = [
+    { id: 'background', type: 'background', paint: { 'background-color': '#eef2ea' } },
+  ]
+  const style: MapStyle = { version: 8, sources, layers }
+  const localMap = localPMTilesMap.value
+  if (!localMap) return style
+
+  const url = `pmtiles://${localMap.archiveKey}`
+  const { TileType } = await import('pmtiles')
+  if ([TileType.Png, TileType.Jpeg, TileType.Webp, TileType.Avif].includes(localMap.tileType)) {
+    sources['offline-basemap'] = {
+      type: 'raster',
+      url,
+      tileSize: 256,
+      attribution: localMap.attribution,
+    }
+    layers.push({ id: 'offline-raster', type: 'raster', source: 'offline-basemap' })
+  } else {
+    const sourceId = localMap.isProtomapsBasemap ? 'protomaps' : 'offline-basemap'
+    sources[sourceId] = { type: 'vector', url, attribution: localMap.attribution }
+    if (localMap.isProtomapsBasemap) {
+      const { layers: basemapLayers, namedFlavor } = await import('@protomaps/basemaps')
+      const fontBaseUrl = new URL(`${import.meta.env.BASE_URL}fonts/`, window.location.href).href
+      style.glyphs = `${fontBaseUrl}{fontstack}/{range}.pbf`
+      layers.push(
+        ...basemapLayers(sourceId, namedFlavor('light'), { lang: 'zh' })
+          .filter((layer) => layer.id !== 'background')
+          .flatMap((layer) => {
+            const labelLayer = basemapLabelLayer(layer)
+            return labelLayer ? [labelLayer] : []
+          }),
+      )
+    } else {
+      layers.push(...genericVectorLayers(localMap.vectorLayerIds))
+    }
+  }
+  return style
+}
+
+async function refreshMap(): Promise<void> {
+  if (view.value !== 'map') return
+  map?.remove()
+  map = null
+  await nextTick()
+  await createMap()
+}
+
+async function inspectPMTilesFile(file: File, isDefault: boolean): Promise<LocalPMTilesMap> {
+  if (!/\.pmtiles$/i.test(file.name)) {
+    throw new Error('请选择 .pmtiles 格式的离线地图文件。')
+  }
+  await loadMapRuntime()
+  const { FileSource, PMTiles, TileType } = await import('pmtiles')
+  const fileSource = new FileSource(file)
+  const archiveKey = `local-${crypto.randomUUID()}`
+  const archive = new PMTiles({
+    getKey: () => archiveKey,
+    getBytes: (offset, length) => fileSource.getBytes(offset, length),
+  })
+  const header = await archive.getHeader()
+  const isRaster = [TileType.Png, TileType.Jpeg, TileType.Webp, TileType.Avif].includes(header.tileType)
+  const isVector = header.tileType === TileType.Mvt
+  if (!isRaster && !isVector) {
+    throw new Error(header.tileType === TileType.Mlt
+      ? '当前地图渲染器暂不支持 MLT 瓦片，请选择栅格瓦片或 MVT 矢量瓦片。'
+      : '该 PMTiles 文件不是支持的栅格或 MVT 矢量地图瓦片。')
+  }
+  const metadata = header.jsonMetadataLength ? await archive.getMetadata() : undefined
+  const vectorLayerIds = isVector ? pmtilesVectorLayerIds(metadata) : []
+  if (isVector && !vectorLayerIds.length) {
+    throw new Error('矢量 PMTiles 缺少 vector_layers 元数据，无法自动绘制。')
+  }
+  const layerSet = new Set(vectorLayerIds)
+  const isProtomapsBasemap = ['earth', 'landcover', 'landuse', 'roads', 'water', 'buildings']
+    .every((layer) => layerSet.has(layer))
+  return {
+    fileName: file.name,
+    isDefault,
+    archiveKey,
+    archive,
+    header,
+    tileType: header.tileType,
+    vectorLayerIds,
+    isProtomapsBasemap,
+    attribution: pmtilesAttribution(metadata, isProtomapsBasemap),
+  }
+}
+
+function activatePMTilesMap(selectedMap: LocalPMTilesMap): void {
+  if (!pmtilesProtocol) throw new Error('PMTiles 协议尚未初始化。')
+  const previousMap = localPMTilesMap.value
+  if (previousMap) pmtilesProtocol.tiles.delete(previousMap.archiveKey)
+  localPMTilesMap.value = selectedMap
+  pmtilesProtocol.add(selectedMap.archive)
+}
+
+async function loadDefaultPMTiles(): Promise<void> {
+  if (defaultPMTilesAttempted || localPMTilesMap.value) return
+  defaultPMTilesAttempted = true
+  defaultPMTilesLoading.value = true
+  try {
+    const url = new URL(`${import.meta.env.BASE_URL}default-world.pmtiles`, window.location.href)
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${url.pathname}`)
+    const file = new File([await response.blob()], 'default-world.pmtiles', { type: 'application/octet-stream' })
+    activatePMTilesMap(await inspectPMTilesFile(file, true))
+  } catch (error) {
+    defaultPMTilesAttempted = false
+    throw error
+  } finally {
+    defaultPMTilesLoading.value = false
+  }
+}
+
+async function loadLocalMap(event: Event): Promise<void> {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement)) return
+  const file = input.files?.[0]
+  if (!file) return
+
+  try {
+    if (defaultPMTilesLoading.value) throw new Error('默认离线地图仍在加载，请稍后再试。')
+    activatePMTilesMap(await inspectPMTilesFile(file, false))
+    defaultPMTilesAttempted = true
+    await refreshMap()
+    if (map) notify(`已加载本地 PMTiles 地图：${file.name}`)
+  } catch (error) {
+    showError(`本地地图加载失败：${messageOf(error)}`)
+  } finally {
+    input.value = ''
+  }
+}
+
+async function clearLocalMap(): Promise<void> {
+  const previousMap = localPMTilesMap.value
+  if (!previousMap) return
+  localPMTilesMap.value = null
+  pmtilesProtocol?.tiles.delete(previousMap.archiveKey)
+  await refreshMap()
+  if (map) notify('本地底图已卸载。')
+}
+
 async function createMap(): Promise<void> {
   if (!mapElement.value || map) return
-  const [maplibregl, worker] = await Promise.all([
-    import('maplibre-gl'),
-    import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
-  ])
-  maplibregl.setWorkerUrl(worker.default)
-  const center = currentProject.value?.sites[0]
   try {
+    if (!localPMTilesMap.value && !defaultPMTilesAttempted) {
+      try {
+        await loadDefaultPMTiles()
+      } catch (error) {
+        showError(`默认离线地图加载失败：${messageOf(error)}`)
+      }
+    }
+    const maplibregl = await loadMapRuntime()
+    const localMapCenter = localPMTilesMap.value?.header
+    const projectSite = currentProject.value?.sites.find((site) => {
+      if (!localMapCenter) return true
+      return site.lon >= localMapCenter.minLon
+        && site.lon <= localMapCenter.maxLon
+        && site.lat >= localMapCenter.minLat
+        && site.lat <= localMapCenter.maxLat
+    })
+    const style = await createMapStyle()
+    if (!mapElement.value || map) return
     map = new maplibregl.Map({
       container: mapElement.value,
-      style: {
-        version: 8,
-        sources: {},
-        layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#eef2ea' } }],
-      },
-      center: center ? [center.lon, center.lat] : [104.1, 30.7],
-      zoom: center ? 7 : 4,
+      style,
+      center: projectSite
+        ? [projectSite.lon, projectSite.lat]
+        : localMapCenter
+          ? [localMapCenter.centerLon, localMapCenter.centerLat]
+          : [104.1, 30.7],
+      zoom: projectSite
+        ? Math.min(7, localMapCenter?.maxZoom ?? 7)
+        : localMapCenter?.centerZoom ?? 4,
+      maxZoom: localPMTilesMap.value?.isDefault ? DEFAULT_MAP_MAX_ZOOM : undefined,
       attributionControl: false,
     })
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
@@ -1332,9 +1622,18 @@ const navItems: { key: View; label: string; symbol: string }[] = [
         </section>
 
         <section v-else-if="view === 'map'" class="page-content map-page">
-          <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-dot"></span> SITE OVERVIEW</div><h1>位点地图</h1><p class="page-intro">查看项目位点分布与记录情况。此地图使用本地渲染，不加载外部底图。</p></div><button class="button button-outline" @click="siteFileInput?.click()">＋ 导入位点 CSV</button><input ref="siteFileInput" class="visually-hidden" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" @change="loadSiteList" /></div>
+          <div class="page-title-row">
+            <div><div class="eyebrow"><span class="eyebrow-dot"></span> SITE OVERVIEW</div><h1>位点地图</h1><p class="page-intro">查看项目位点分布，或加载本地 PMTiles 离线底图；地图文件不会上传。</p></div>
+            <div class="map-actions">
+              <button class="button button-outline" :disabled="defaultPMTilesLoading" @click="mapFileInput?.click()">{{ defaultPMTilesLoading ? '加载默认地图…' : localPMTilesMap ? '更换本地地图' : '加载本地 PMTiles' }}</button>
+              <button v-if="localPMTilesMap" class="button button-text" @click="clearLocalMap">卸载底图</button>
+              <button class="button button-outline" @click="siteFileInput?.click()">＋ 导入位点 CSV</button>
+              <input ref="mapFileInput" class="visually-hidden" type="file" accept=".pmtiles,application/octet-stream" @change="loadLocalMap" />
+              <input ref="siteFileInput" class="visually-hidden" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" @change="loadSiteList" />
+            </div>
+          </div>
           <div class="map-layout">
-            <div class="map-panel"><div ref="mapElement" class="map-canvas"></div><div v-if="!currentProject.sites.length" class="map-empty-overlay"><span>⌖</span><b>还没有调查位点</b><small>导入 CSV 清单，在地图上查看样点分布。</small><button class="button button-primary button-small" @click="siteFileInput?.click()">导入位点 CSV</button></div><div class="map-legend"><span><i class="legend-dot green"></i>有已审核记录</span><span><i class="legend-dot amber"></i>暂无已审核记录</span><span class="map-local-tag">◈ 本地坐标图</span></div></div>
+            <div class="map-panel"><div ref="mapElement" class="map-canvas"></div><div v-if="!currentProject.sites.length" class="map-empty-overlay"><span>⌖</span><b>还没有调查位点</b><small>导入 CSV 清单，在地图上查看样点分布。</small><button class="button button-primary button-small" @click="siteFileInput?.click()">导入位点 CSV</button></div><div class="map-legend"><span><i class="legend-dot green"></i>有已审核记录</span><span><i class="legend-dot amber"></i>暂无已审核记录</span><span class="map-local-tag">◈ {{ localPMTilesMap ? '本地离线底图' : '本地坐标图' }}</span></div></div>
             <aside class="site-list-panel"><div class="site-list-heading"><div><div class="eyebrow muted-eyebrow">PROJECT SITES</div><h2>调查位点 <span>{{ currentProject.sites.length }}</span></h2></div><button class="icon-button" title="导入位点清单" @click="siteFileInput?.click()">＋</button></div>
               <div v-if="currentProject.sites.length" class="site-list">
                 <div v-for="site in currentProject.sites" :key="site.siteId" class="site-item" :class="{ 'site-item-active': selectedSite === site.siteId }">
@@ -1343,7 +1642,18 @@ const navItems: { key: View; label: string; symbol: string }[] = [
                 </div>
               </div>
               <div v-else class="site-list-empty"><span>⌖</span><p>导入位点 CSV<br />开始查看空间分布</p></div>
-              <div class="map-note">位点坐标不会发送给在线地图服务。地图底图为本地绘制的坐标画布。</div>
+              <div class="map-note">
+                <template v-if="localPMTilesMap">
+                  <b>{{ localPMTilesMap.isDefault ? `内置全球概览（PMTiles，缩放 ${localPMTilesMap.header.minZoom}–${localPMTilesMap.header.maxZoom}）` : localPMTilesMap.fileName }}</b>
+                  <span>{{ localPMTilesMap.attribution }}</span>
+                  <span v-if="localPMTilesMap.isDefault">底图数据覆盖 zoom 0–6，视图可继续放大到 16；zoom 6 以上只放大已有瓦片，不会增加地图细节。</span>
+                  <span v-else>仅在本机会话读取，不上传；刷新或重启后需重新选择。</span>
+                  <span v-if="localPMTilesMap.isProtomapsBasemap">地名标签使用随应用提供的离线字形，不请求在线字体。</span>
+                  <span v-else-if="localPMTilesMap.vectorLayerIds.length">此 MVT 文件已显示通用矢量图层；非 Protomaps 图层暂不自动绘制文字标签。</span>
+                </template>
+                <span v-else-if="defaultPMTilesLoading">正在加载内置全球离线底图…</span>
+                <template v-else>位点坐标不会发送给在线地图服务。可加载本地 PMTiles 底图；未加载时显示本地坐标画布。</template>
+              </div>
             </aside>
           </div>
           <div class="timeline-panel"><div><span class="timeline-icon">◷</span><span><b>调查时间轴</b><small>按拍摄日期查看记录</small></span></div><input type="range" min="0" :max="Math.max(records.length - 1, 0)" :value="Math.max(currentIndex, 0)" :disabled="!records.length" @input="event => { currentIndex = Number((event.target as HTMLInputElement).value) }" @change="view = 'review'" /><span class="timeline-date">{{ records[currentIndex]?.captureTime?.slice(0, 10) || '暂无影像记录' }}</span></div>
