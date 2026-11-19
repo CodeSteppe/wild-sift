@@ -140,9 +140,23 @@ npm run electron:dist
 
 安装包输出到 `release/`：macOS 为 DMG、Windows 为 NSIS 安装程序、Linux 为 AppImage。请分别在对应系统上运行构建命令。
 
+macOS / Windows 公共分发包需要使用签名发布命令；这些命令会在缺少代码签名身份时失败。不要把证书或密码提交到仓库，应通过本机环境变量或 CI Secret 提供：
+
+- macOS：Developer ID Application `.p12` 证书使用 `CSC_LINK` 和 `CSC_KEY_PASSWORD`；公证使用 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`（应用专用密码，不是 Apple ID 密码）和 `APPLE_TEAM_ID`。也可使用 App Store Connect API key。
+- Windows：Authenticode `.pfx` 证书使用 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD`。
+
+在对应目标操作系统上运行：
+
+```sh
+npm run electron:dist:release:mac
+npm run electron:dist:release:win
+```
+
+macOS 命令会启用 Hardened Runtime、代码签名和公证，并由 electron-builder 装订公证票据；Windows 命令会强制代码签名。普通 `npm run electron:dist` 仅用于本地构建，不应用于公共分发。Windows SmartScreen 的信誉积累仍可能需要时间。
+
 桌面安装包使用裁剪后的应用图标：macOS `.icns`、Windows `.ico` 和 Linux `.png`，源图保存在 `assets/`。
 
-macOS / Windows 安装包当前未配置代码签名；向其他人分发前需配置签名和相应平台的发布流程。分发模型前也应确认并随包保留对应的第三方许可信息。
+分发模型前也应确认并随包保留对应的第三方许可信息。
 
 ## 数据、导出与隐私
 

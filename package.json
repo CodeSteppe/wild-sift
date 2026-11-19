@@ -13,7 +13,9 @@
     "test:export-standards": "node scripts/validate-exports.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "electron:dev": "concurrently --kill-others --success first \"vite --host 127.0.0.1 --port 5174 --strictPort\" \"wait-on http://127.0.0.1:5174 && electron .\"",
-    "electron:dist": "npm run build && node scripts/build-electron-backend.mjs && electron-builder"
+    "electron:dist": "npm run build && node scripts/build-electron-backend.mjs && electron-builder",
+    "electron:dist:release:mac": "npm run electron:dist -- --mac --config.forceCodeSigning=true --config.mac.notarize=true",
+    "electron:dist:release:win": "npm run electron:dist -- --win --config.forceCodeSigning=true"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",
@@ -66,7 +68,10 @@
     "mac": {
       "icon": "assets/wild-sift.icns",
       "target": "dmg",
-      "category": "public.app-category.utilities"
+      "category": "public.app-category.utilities",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist"
     },
     "win": {
       "icon": "assets/wild-sift.ico",
