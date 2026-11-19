@@ -24,7 +24,7 @@ npm run preview
 
 ```sh
 python3.12 -m venv .venv-test
-.venv-test/bin/python -m pip install -r backend/requirements-test.txt
+.venv-test/bin/python -m pip install -r backend/requirements.txt -r backend/requirements-test.txt
 npx playwright install chromium
 PYTHON="$PWD/.venv-test/bin/python" npm test
 ```
@@ -33,17 +33,19 @@ PYTHON="$PWD/.venv-test/bin/python" npm test
 
 Camtrap DP 1.0.2 的 profile 和表结构从官方版本化 URL 获取，因此导出标准校验需要网络访问。也可单独运行 `npm run test:unit` 或 `npm run test:e2e`。
 
+GitHub Actions 会在分支推送和 Pull Request 上运行前端构建、单元测试、E2E、导出校验和 Python 后端测试；独立的桌面构建 workflow 会分别在 macOS、Windows 和 Linux runner 上生成安装包。CI 桌面包不签名、不公证；手动触发桌面构建时可下载保留 7 天的 unsigned artifacts。
+
 后端 Python 单元测试：
 
 ```sh
-.venv-desktop/bin/python -m unittest discover -s backend/tests -v
+.venv-test/bin/python -m unittest discover -s backend/tests -v
 ```
 
 Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv-test
-.\.venv-test\Scripts\python.exe -m pip install -r backend\requirements-test.txt
+.\.venv-test\Scripts\python.exe -m pip install -r backend\requirements.txt -r backend\requirements-test.txt
 npx playwright install chromium
 $env:PYTHON = (Join-Path (Get-Location).Path '.venv-test\Scripts\python.exe')
 npm test
@@ -52,7 +54,7 @@ npm test
 后端 Python 单元测试：
 
 ```powershell
-.\.venv-desktop\Scripts\python.exe -m unittest discover -s backend\tests -v
+.\.venv-test\Scripts\python.exe -m unittest discover -s backend\tests -v
 ```
 
 前端是静态 Vue 应用，可部署到 GitHub Pages、Vercel 等静态托管环境。浏览器中创建的项目只存在于该浏览器的 IndexedDB；清除站点数据会删除项目元数据。备份 JSON 可迁移元数据，但不包含照片。恢复备份后，需重新选择原始影像以查看预览或运行检测。
