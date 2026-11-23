@@ -4,7 +4,7 @@ import { messageOf } from '../errorMessage'
 import { makeImageRecord } from '../parsing'
 import { bilingualSpeciesName, chineseSpeciesName, englishSpeciesName } from '../speciesNames'
 import type { WorkspaceView, ProjectStats } from '../appTypes'
-import type { Annotation, AnnotationCategory, Detection, ImageRecord, Project } from '../types'
+import type { Annotation, AnnotationCategory, Detection, ImageRecord, Project, SpeciesPrediction } from '../types'
 
 const detectionCategoryNames: Record<Detection['category'], string> = {
   animal: '动物 / animal',
@@ -101,6 +101,15 @@ export function useReviewWorkspace({
       (detection) => detection.speciesPrediction
         && detection.speciesPrediction.confidence >= speciesConfidenceThreshold.value,
     ) ?? []
+  })
+  const speciesCandidatePredictions = computed(() => {
+    if (form.category !== 'animal') return []
+    return currentRecord.value?.detections
+      .filter((detection) => detection.category === 'animal')
+      .flatMap((detection) => (detection.speciesCandidates ?? []).map((candidate) => ({
+        detection,
+        candidate,
+      }))) ?? []
   })
   const visibleDetections = computed(() => {
     const detections = currentRecord.value?.detections ?? []
@@ -457,6 +466,7 @@ export function useReviewWorkspace({
         const confidenceThreshold = targetCategory === 'animal' ? speciesConfidenceThreshold.value : 0
         const detections = result.detections.filter((item) => {
           if (targetCategory !== 'animal' || item.category !== 'animal') return true
+          if (item.speciesCandidates?.length) return true
           const confidence = speciesNetConfidence(item)
           return confidence !== undefined && Number.isFinite(confidence) && confidence >= confidenceThreshold
         })
@@ -479,8 +489,8 @@ export function useReviewWorkspace({
     else if (failedDetectionIds.value.length > 1) showError(`${failedDetectionIds.value.length} 张影像推理失败，可重试。`)
   }
 
-  function applySpeciesSuggestion(detection: Detection): void {
-    const suggestion = detection.speciesPrediction
+  function applySpeciesSuggestion(detection: Detection, candidate?: SpeciesPrediction): void {
+    const suggestion = candidate ?? detection.speciesPrediction
     if (!suggestion) return
     const chineseName = chineseSpeciesName(suggestion)
     form.category = 'animal'
@@ -686,6 +696,7 @@ export function useReviewWorkspace({
     speciesConfidenceThreshold,
     speciesOptions,
     speciesPredictions,
+    speciesCandidatePredictions,
     startDateFilter,
     endDateFilter,
     cameraFilter,

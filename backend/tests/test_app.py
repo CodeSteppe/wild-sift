@@ -25,6 +25,15 @@ class DetectorApiTest(unittest.TestCase):
                     "taxon_rank": "species",
                     "source": "classifier",
                 },
+                "species_candidates": [
+                    {
+                        "label": "snow leopard",
+                        "confidence": 0.52212,
+                        "scientific_name": "Panthera uncia",
+                        "taxon_rank": "species",
+                        "source": "classifier_candidate",
+                    }
+                ],
             }
         ]
 
@@ -50,6 +59,45 @@ class DetectorApiTest(unittest.TestCase):
                 "source": "classifier",
             },
         )
+        self.assertEqual(
+            detection["speciesCandidates"],
+            [
+                {
+                    "label": "snow leopard",
+                    "confidence": 0.52212,
+                    "scientificName": "Panthera uncia",
+                    "taxonRank": "species",
+                    "source": "classifier_candidate",
+                }
+            ],
+        )
+
+    def test_rejects_species_candidates_for_non_animal_detections(self):
+        source = BytesIO()
+        Image.new("RGB", (20, 20)).save(source, format="JPEG")
+        adapter_result = [
+            {
+                "bbox": [0.1, 0.2, 0.8, 0.9],
+                "category": "person",
+                "species_net_confidence": 0.87,
+                "species_candidates": [
+                    {
+                        "label": "snow leopard",
+                        "confidence": 0.52,
+                        "source": "classifier_candidate",
+                    }
+                ],
+            }
+        ]
+
+        with patch.object(detector_app, "adapter", lambda image_bytes: adapter_result):
+            response = TestClient(detector_app.app).post(
+                "/api/detect",
+                content=source.getvalue(),
+                headers={"Content-Type": "image/jpeg"},
+            )
+
+        self.assertEqual(response.status_code, 500)
 
 
 if __name__ == "__main__":

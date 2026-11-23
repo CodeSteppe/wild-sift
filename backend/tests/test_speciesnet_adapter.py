@@ -187,6 +187,63 @@ class SpeciesNetAdapterTest(unittest.TestCase):
         self.assertEqual(self.adapter.classifier.bboxes[0], FakeBBox(0.1, 0.2, 0.3, 0.4))
         self.assertFalse(self.adapter.ensemble.geofence)
 
+    def test_exposes_raw_species_candidates_when_ensemble_rolls_up(self):
+        self.adapter.detector.detections = [
+            {
+                "category": "1",
+                "label": "animal",
+                "conf": 0.9,
+                "bbox": [0.1, 0.2, 0.3, 0.4],
+            }
+        ]
+        source = BytesIO()
+        Image.new("RGB", (200, 100)).save(source, format="JPEG")
+        raw_prediction = {
+            "filepath": "in-memory",
+            "classifications_list": [
+                {
+                    "classes": [
+                        "snow;mammalia;carnivora;felidae;panthera;uncia;snow leopard",
+                        "leopard;mammalia;carnivora;felidae;panthera;pardus;leopard",
+                        "cat;mammalia;carnivora;felidae;;;cat family",
+                    ],
+                    "scores": [0.52212, 0.08646, 0.04],
+                }
+            ],
+        }
+
+        def roll_up(filepaths, classifier_results, **kwargs):
+            filepath = filepaths[0]
+            detections = classifier_results[filepath]["detections"]
+            detections[0]["processed_classification"] = {
+                "class": "panthera;mammalia;carnivora;felidae;panthera;;panthera species",
+                "score": 0.68899,
+                "source": "classifier+rollup_to_genus",
+            }
+            return [{"filepath": filepath, "detections": detections}]
+
+        with (
+            patch.object(self.adapter.classifier, "predict", return_value=raw_prediction),
+            patch.object(self.adapter.ensemble, "combine", side_effect=roll_up),
+        ):
+            result = self.adapter.detect(source.getvalue())
+
+        self.assertEqual(result[0]["species_prediction"]["label"], "panthera species")
+        self.assertEqual(
+            [candidate["label"] for candidate in result[0]["species_candidates"]],
+            ["snow leopard", "leopard"],
+        )
+        self.assertEqual(
+            result[0]["species_candidates"][0],
+            {
+                "label": "snow leopard",
+                "confidence": 0.52212,
+                "scientific_name": "panthera uncia",
+                "taxon_rank": "species",
+                "source": "classifier_candidate",
+            },
+        )
+
     def test_reuses_loaded_models_and_handles_no_detections(self):
         source = BytesIO()
         Image.new("RGB", (80, 60)).save(source, format="JPEG")

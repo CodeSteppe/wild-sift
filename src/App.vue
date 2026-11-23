@@ -128,6 +128,7 @@ const {
   speciesConfidenceThreshold,
   speciesOptions,
   speciesPredictions,
+  speciesCandidatePredictions,
   startDateFilter,
   endDateFilter,
   cameraFilter,
@@ -521,10 +522,17 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                 <div class="form-section"><label class="field-label" for="annotator">标注人 <span>可选</span></label><input id="annotator" v-model="form.annotatedBy" placeholder="姓名或团队" /></div>
                 <div class="detection-box">
                   <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small>{{ currentRecord.detections.length ? `${currentRecord.detections.length} 个候选框` : currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !hasImageSource(currentRecord)" @click="runDetection()">↻</button></div>
-                  <div v-if="form.category === 'animal' && speciesPredictions.length" class="species-predictions">
+                  <div v-if="form.category === 'animal' && (speciesPredictions.length || speciesCandidatePredictions.length)" class="species-predictions">
                     <div v-for="(detection, index) in speciesPredictions" :key="index" class="species-prediction-row">
-                      <div><b>{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>{{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
+                      <div><b>{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>综合 · {{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
                       <button @click="applySpeciesSuggestion(detection)">填入标注</button>
+                    </div>
+                    <div v-if="speciesCandidatePredictions.length" class="species-candidate-group">
+                      <small class="field-hint">分类器原始物种候选；未经过层级合并，分数不可与综合置信度直接比较。</small>
+                      <div v-for="(item, index) in speciesCandidatePredictions" :key="index" class="species-prediction-row">
+                        <div><b>{{ bilingualSpeciesName(item.candidate) }}</b><small>{{ item.candidate.taxonRank || '物种候选' }} · 原始分 {{ confidencePercent(item.candidate.confidence) }}</small></div>
+                        <button @click="applySpeciesSuggestion(item.detection, item.candidate)">填入标注</button>
+                      </div>
                     </div>
                     <small class="field-hint">模型结果仅作建议；请核验后再保存为人工标注。</small>
                   </div>

@@ -77,6 +77,29 @@ def _species_prediction(classification: Any) -> dict[str, Any] | None:
     }
 
 
+def _species_candidates(classifications: Any) -> list[dict[str, Any]]:
+    if classifications is None:
+        return []
+    if not isinstance(classifications, dict):
+        raise RuntimeError("SpeciesNet returned invalid raw classification candidates.")
+
+    labels = classifications.get("classes")
+    scores = classifications.get("scores")
+    if not isinstance(labels, list) or not isinstance(scores, list) or len(labels) != len(scores):
+        raise RuntimeError("SpeciesNet returned invalid raw classification candidates.")
+
+    candidates = []
+    for label, score in zip(labels, scores, strict=True):
+        candidate = _species_prediction({
+            "class": label,
+            "score": score,
+            "source": "classifier_candidate",
+        })
+        if candidate and candidate["taxon_rank"] == "species":
+            candidates.append(candidate)
+    return candidates
+
+
 def _xywh_to_xyxy(bbox: list[float]) -> list[float]:
     if len(bbox) != 4 or not all(math.isfinite(float(value)) for value in bbox):
         raise RuntimeError("SpeciesNet returned an invalid bounding box.")
@@ -151,5 +174,11 @@ def detect(image_bytes: bytes) -> list[dict[str, Any]]:
             species_prediction = _species_prediction(classification)
             if species_prediction:
                 result["species_prediction"] = species_prediction
+            if not species_prediction or species_prediction["taxon_rank"] != "species":
+                species_candidates = _species_candidates(
+                    classified.get("raw_classifications")
+                )
+                if species_candidates:
+                    result["species_candidates"] = species_candidates
         output.append(result)
     return output

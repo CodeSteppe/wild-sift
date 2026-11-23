@@ -28,6 +28,13 @@ const image: ImageRecord = {
       confidence: 0.9,
       source: 'classifier',
     },
+    speciesCandidates: [{
+      label: 'snow leopard',
+      confidence: 0.52212,
+      scientificName: 'Panthera uncia',
+      taxonRank: 'species',
+      source: 'classifier_candidate',
+    }],
   }],
   annotation: {
     verified: true,
@@ -67,6 +74,25 @@ describe('project backup schema', () => {
       images: [{
         ...image,
         detections: [{ bbox: [0, 0, 1.2, 1], category: 'animal' }],
+      }],
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+  })
+
+  it('rejects species candidates with invalid confidence values', () => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      images: [{
+        ...image,
+        detections: [{
+          ...image.detections[0],
+          speciesCandidates: [{
+            label: 'snow leopard',
+            confidence: 1.2,
+            source: 'classifier_candidate',
+          }],
+        }],
       }],
     }
 

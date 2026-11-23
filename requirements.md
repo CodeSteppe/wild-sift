@@ -136,6 +136,7 @@ SpeciesNet 返回：
 - 检测框 `[xmin, ymin, xmax, ymax]`，归一化坐标；
 - 类别：`animal / person / vehicle`；
 - 目标检测置信度和动物分类建议（含分类置信度、分类层级）；
+- 当综合结果回退到较高分类层级时，可附带分类器原始排名中的细粒度物种候选；
 - 分类结果仅作为未审核建议，不能自动视为人工确认的物种记录；
 - 如果无目标，标记为空拍。
 
@@ -309,12 +310,21 @@ POST /api/detect
       "speciesNetConfidence": 0.87,
       "detectorConfidence": 0.82,
       "speciesPrediction": {
-        "label": "snow leopard",
-        "confidence": 0.93,
-        "scientificName": "Panthera uncia",
-        "taxonRank": "species",
-        "source": "classifier"
-      }
+        "label": "panthera species",
+        "confidence": 0.69,
+        "scientificName": "panthera",
+        "taxonRank": "genus",
+        "source": "classifier+rollup_to_genus"
+      },
+      "speciesCandidates": [
+        {
+          "label": "snow leopard",
+          "confidence": 0.52,
+          "scientificName": "Panthera uncia",
+          "taxonRank": "species",
+          "source": "classifier_candidate"
+        }
+      ]
     }
   ]
 }
@@ -323,7 +333,7 @@ GET /api/health
 返回：{ "ok": true, "model_version": "SpeciesNet 4.0.3a" }
 ```
 
-`speciesPrediction` 可为空；只有得到可用动物分类建议时才包含具体物种或更高分类层级。后端不存储图片，接收推理、返回结果之后丢弃图像。
+`speciesPrediction` 可为空；只有得到可用动物分类建议时才包含具体物种或更高分类层级。`speciesCandidates` 仅为细粒度备选，原始分数不可与综合置信度直接比较，也不会替代综合结果或自动写入人工标注。后端不存储图片，接收推理、返回结果之后丢弃图像。
 
 ## 6. 数据模型（核心）
 

@@ -87,6 +87,16 @@ function isSite(value: unknown): value is Site {
     && isOptionalString(value.deploymentEnd)
 }
 
+function isSpeciesPrediction(value: unknown): boolean {
+  return isObjectRecord(value)
+    && isString(value.label)
+    && typeof value.confidence === 'number'
+    && isConfidence(value.confidence)
+    && isOptionalNullableString(value.scientificName)
+    && isOptionalNullableString(value.taxonRank)
+    && isString(value.source)
+}
+
 function isProject(value: unknown): value is Project {
   if (!isObjectRecord(value)) return false
   return isString(value.id)
@@ -108,17 +118,16 @@ function isDetection(value: unknown): value is Detection {
   const prediction = value.speciesPrediction
   const validPrediction = prediction === undefined
     || prediction === null
-    || (isObjectRecord(prediction)
-      && isString(prediction.label)
-      && isConfidence(prediction.confidence)
-      && isOptionalNullableString(prediction.scientificName)
-      && isOptionalNullableString(prediction.taxonRank)
-      && isString(prediction.source))
+    || isSpeciesPrediction(prediction)
+  const candidates = value.speciesCandidates
+  const validCandidates = candidates === undefined
+    || (Array.isArray(candidates) && candidates.every(isSpeciesPrediction))
   return isDetectionCategory(value.category)
     && isConfidence(value.speciesNetConfidence, true)
     && isConfidence(value.detectorConfidence, true)
     && isConfidence(value.confidence)
     && validPrediction
+    && validCandidates
 }
 
 function isAnnotation(value: unknown): value is Annotation {

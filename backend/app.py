@@ -38,6 +38,9 @@ class Detection(BaseModel):
     species_prediction: SpeciesPrediction | None = Field(
         default=None, serialization_alias="speciesPrediction"
     )
+    species_candidates: list[SpeciesPrediction] = Field(
+        default_factory=list, serialization_alias="speciesCandidates"
+    )
 
 
 class DetectionResponse(BaseModel):
@@ -139,7 +142,7 @@ async def detect(request: Request) -> DetectionResponse:
         xmin, ymin, xmax, ymax = detection.bbox
         if not (0 <= xmin <= xmax <= 1 and 0 <= ymin <= ymax <= 1):
             raise HTTPException(status_code=500, detail="Inference adapter returned an invalid normalized box.")
-        if detection.species_prediction and detection.category != "animal":
+        if (detection.species_prediction or detection.species_candidates) and detection.category != "animal":
             raise HTTPException(status_code=500, detail="Species suggestions are only valid for animal detections.")
         detections.append(detection)
     return DetectionResponse(detections=detections)

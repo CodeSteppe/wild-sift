@@ -16,6 +16,7 @@ export interface Detection {
   detectorConfidence?: number | null
   confidence?: number
   speciesPrediction?: SpeciesPrediction | null
+  speciesCandidates?: SpeciesPrediction[]
 }
 
 export interface Annotation {
