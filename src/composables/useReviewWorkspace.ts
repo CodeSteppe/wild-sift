@@ -51,6 +51,11 @@ export function useReviewWorkspace({
   const currentFileUrl = ref('')
   const currentImageAspectRatio = ref<number | null>(null)
   const speciesConfidenceThreshold = ref(0.65)
+  const selectedSpeciesCandidate = ref<{
+    recordId: string
+    detection: Detection
+    candidate: SpeciesPrediction
+  } | null>(null)
   const detectorUrl = ref('http://127.0.0.1:8000')
   const busy = ref(false)
   const detectionProgress = ref(0)
@@ -130,6 +135,13 @@ export function useReviewWorkspace({
     : 100)
 
   watch(currentRecord, (record) => {
+    const selection = selectedSpeciesCandidate.value
+    if (selection && (
+      selection.recordId !== record?.id
+      || !record.detections.includes(selection.detection)
+    )) {
+      selectedSpeciesCandidate.value = null
+    }
     if (!record) {
       resetForm()
       return
@@ -147,6 +159,22 @@ export function useReviewWorkspace({
     form.captureTime = record.captureTime || ''
     form.cameraId = record.cameraId || ''
   })
+
+  watch(
+    () => [form.taxonName, form.englishName, form.scientificName],
+    () => {
+      const selection = selectedSpeciesCandidate.value
+      if (!selection) return
+      const candidate = selection.candidate
+      if (
+        form.taxonName.trim() !== (chineseSpeciesName(candidate) || '')
+        || form.englishName.trim().toLowerCase() !== englishSpeciesName(candidate).toLowerCase()
+        || form.scientificName.trim().toLowerCase() !== (candidate.scientificName || '').trim().toLowerCase()
+      ) {
+        selectedSpeciesCandidate.value = null
+      }
+    },
+  )
 
   watch([currentRecord, fileVersion], ([record]) => {
     const request = ++previewRequest
@@ -185,6 +213,7 @@ export function useReviewWorkspace({
   })
 
   function resetForm(): void {
+    selectedSpeciesCandidate.value = null
     form.category = 'animal'
     form.taxonName = ''
     form.englishName = ''
@@ -199,6 +228,7 @@ export function useReviewWorkspace({
   }
 
   function resetReviewState(): void {
+    selectedSpeciesCandidate.value = null
     currentIndex.value = 0
     query.value = ''
     siteFilter.value = ''
@@ -497,6 +527,10 @@ export function useReviewWorkspace({
     form.taxonName = chineseName || ''
     form.englishName = englishSpeciesName(suggestion)
     form.scientificName = suggestion.scientificName || ''
+    const recordId = currentRecord.value?.id
+    selectedSpeciesCandidate.value = candidate && recordId
+      ? { recordId, detection, candidate }
+      : null
     notify(chineseName
       ? '已填入中文俗名、英文俗名和学名；请人工核验后再保存。'
       : '已填入英文俗名和学名；本地词表暂无中文名，请手动补充。')
@@ -531,10 +565,22 @@ export function useReviewWorkspace({
     return typeof confidence === 'number' && Number.isFinite(confidence) ? confidence : undefined
   }
 
+  function selectedSpeciesConfidence(detection: Detection): number | undefined {
+    const selection = selectedSpeciesCandidate.value
+    if (
+      !selection
+      || selection.recordId !== currentRecord.value?.id
+      || selection.detection !== detection
+    ) {
+      return undefined
+    }
+    return selection.candidate.confidence
+  }
+
   function detectionOverlayLabel(detection: Detection): string {
     const label = detectionLabel(detection)
     const confidence = form.category === 'animal' && detection.category === 'animal'
-      ? speciesNetConfidence(detection)
+      ? selectedSpeciesConfidence(detection) ?? speciesNetConfidence(detection)
       : detectorConfidence(detection)
     return confidence === undefined ? label : `${label} ${confidencePercent(confidence)}`
   }
