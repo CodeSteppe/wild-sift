@@ -22,7 +22,8 @@ function annotationRemarks(notes: string | undefined, englishName: string | unde
 }
 
 function isFalseTrigger(annotation: ObservationAnnotation): boolean {
-  return 'isFalseTrigger' in annotation && annotation.isFalseTrigger
+  return annotation.category === 'false-trigger'
+    || ('isFalseTrigger' in annotation && annotation.isFalseTrigger)
 }
 
 function getVerifiedRows(project: Project, images: ImageRecord[]) {

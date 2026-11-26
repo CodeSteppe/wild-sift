@@ -160,7 +160,7 @@ function isDetectionAnnotation(value: unknown): value is DetectionAnnotation {
   const validCount = count === undefined
     || (typeof count === 'number' && Number.isInteger(count) && count >= 1)
   return typeof value.verified === 'boolean'
-    && isDetectionCategory(value.category)
+    && isAnnotationCategory(value.category)
     && isOptionalString(value.taxonName)
     && isOptionalString(value.englishName)
     && isOptionalString(value.scientificName)

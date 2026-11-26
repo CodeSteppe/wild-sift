@@ -19,6 +19,7 @@ describe('review workspace SpeciesNet overlay confidence', () => {
       bbox: [0.1, 0.2, 0.5, 0.8],
       category: 'animal',
       speciesNetConfidence: 0.68899,
+      detectorConfidence: 0.88,
       speciesPrediction: {
         label: 'panthera species',
         confidence: 0.68899,
@@ -80,6 +81,19 @@ describe('review workspace SpeciesNet overlay confidence', () => {
       workspace.form.englishName = 'Leopard'
       await nextTick()
       expect(workspace.detectionOverlayLabel(selected)).toBe('目标1 · 雪豹 / Leopard 69%')
+
+      workspace.form.category = 'person'
+      expect(workspace.detectionOverlayLabel(selected)).not.toContain('%')
+      expect(workspace.detectionOverlayLabel(other)).toBe('目标2 · Leopard 74%')
+
+      workspace.form.category = 'animal'
+      other.annotation = {
+        verified: true,
+        category: 'person',
+        annotatedBy: 'Reviewer',
+        annotatedAt: '2025-01-01T00:00:00Z',
+      }
+      expect(workspace.detectionOverlayLabel(other)).not.toContain('%')
     } finally {
       scope.stop()
       warning.mockRestore()
@@ -436,6 +450,76 @@ describe('review workspace record updates', () => {
       expect(saved?.detections[1]?.annotation?.scientificName).toBe('Sus scrofa')
       expect(saved?.status).toBe('reviewed')
       expect(workspace.reviewedRecords.value).toBe(1)
+    } finally {
+      stop()
+    }
+  })
+
+  it('saves one false detection independently from a valid target', async () => {
+    const projectId = 'mixed-false-detection-project'
+    const record = makeRecord('mixed-false-detection-image', projectId, {
+      detections: [
+        {
+          id: 'target-false-positive',
+          bbox: [0.05, 0.1, 0.4, 0.8],
+          category: 'animal',
+        },
+        {
+          id: 'target-real-animal',
+          bbox: [0.55, 0.15, 0.95, 0.85],
+          category: 'animal',
+        },
+      ],
+      status: 'detected',
+    })
+    await saveImages([record])
+    const { workspace, stop } = createWorkspace([record], projectId)
+
+    try {
+      workspace.form.category = 'false-trigger'
+      workspace.selectDetection(1)
+      expect(workspace.detectionReviewStatus(record, record.detections[0]!)).toBe('未保存')
+
+      workspace.form.taxonName = '雪豹'
+      workspace.form.scientificName = 'Panthera uncia'
+      await workspace.saveAnnotation()
+
+      const saved = (await listImages(projectId))[0]
+      expect(saved?.annotation).toBeNull()
+      expect(saved?.detections[0]?.annotation?.category).toBe('false-trigger')
+      expect(saved?.detections[0]?.annotation?.scientificName).toBeUndefined()
+      expect(saved?.detections[1]?.annotation?.category).toBe('animal')
+      expect(saved?.detections[1]?.annotation?.scientificName).toBe('Panthera uncia')
+      expect(saved?.status).toBe('reviewed')
+      expect(getImageObservations(saved!).map(({ annotation }) => annotation.category))
+        .toEqual(['false-trigger', 'animal'])
+      expect(workspace.detectionReviewStatus(saved!, saved!.detections[0]!)).toBe('已标记误检')
+    } finally {
+      stop()
+    }
+  })
+
+  it('keeps the explicit whole-image false-trigger action available', async () => {
+    const projectId = 'whole-image-false-trigger-project'
+    const record = makeRecord('whole-image-false-trigger-image', projectId, {
+      detections: [
+        { id: 'target-1', bbox: [0.05, 0.1, 0.4, 0.8], category: 'animal' },
+        { id: 'target-2', bbox: [0.55, 0.15, 0.95, 0.85], category: 'animal' },
+      ],
+      status: 'detected',
+    })
+    await saveImages([record])
+    const { workspace, stop } = createWorkspace([record], projectId)
+
+    try {
+      expect(workspace.markImageFalseTrigger()).toBe(true)
+      expect(workspace.selectedDetectionIndex.value).toBeNull()
+      await workspace.saveAnnotation()
+
+      const saved = (await listImages(projectId))[0]
+      expect(saved?.annotation?.isFalseTrigger).toBe(true)
+      expect(getImageObservations(saved!)).toHaveLength(1)
+      expect(saved?.detections.every((detection) => !detection.annotation)).toBe(true)
     } finally {
       stop()
     }

@@ -223,12 +223,18 @@ export function useReviewWorkspace({
       ?? detection.annotation
       ?? (record.annotation?.isFalseTrigger ? undefined : record.annotation)
     const category = annotation?.category ?? detection.category
+    const isAnimal = form.category === 'animal'
+    const isFalseTrigger = form.category === 'false-trigger'
     return form.category !== category
-      || form.taxonName.trim() !== (annotation?.taxonName || '')
-      || form.englishName.trim() !== (annotation?.englishName || '')
-      || form.scientificName.trim() !== (annotation?.scientificName || '')
-      || form.count !== (annotation?.count ?? 1)
-      || form.individualId.trim() !== (annotation?.individualId || '')
+      || (isAnimal && (
+        form.taxonName.trim() !== (annotation?.taxonName || '')
+        || form.englishName.trim() !== (annotation?.englishName || '')
+        || form.scientificName.trim() !== (annotation?.scientificName || '')
+      ))
+      || (!isFalseTrigger && (
+        form.count !== (annotation?.count ?? 1)
+        || form.individualId.trim() !== (annotation?.individualId || '')
+      ))
       || form.notes.trim() !== (annotation?.notes || '')
       || form.annotatedBy.trim() !== (annotation?.annotatedBy || '')
   }
@@ -254,18 +260,18 @@ export function useReviewWorkspace({
     const detection = record.detections[detectionIndex]
     if (
       !detection
-      || form.category === 'false-trigger'
       || (!force && !hasUnsavedDetectionChanges(record, detectionIndex))
     ) return
     const isAnimal = form.category === 'animal'
+    const isFalseTrigger = form.category === 'false-trigger'
     detectionDrafts.set(detectionDraftKey(record, detection, detectionIndex), {
       verified: false,
       category: form.category,
       taxonName: isAnimal ? form.taxonName.trim() || undefined : undefined,
       englishName: isAnimal ? form.englishName.trim() || undefined : undefined,
       scientificName: isAnimal ? form.scientificName.trim() || undefined : undefined,
-      count: typeof form.count === 'number' ? form.count : undefined,
-      individualId: form.individualId.trim() || undefined,
+      count: !isFalseTrigger && typeof form.count === 'number' ? form.count : undefined,
+      individualId: !isFalseTrigger ? form.individualId.trim() || undefined : undefined,
       notes: form.notes.trim() || undefined,
       annotatedBy: form.annotatedBy.trim() || '未填写',
       annotatedAt: new Date().toISOString(),
@@ -302,9 +308,7 @@ export function useReviewWorkspace({
     if (!record || !detection) return
     const currentIndex = selectedDetectionIndex.value
     if (record.id === currentRecord.value?.id && currentIndex !== index) {
-      if (form.category === 'false-trigger' && hasUnsavedAnnotationChanges(record)) {
-        if (!window.confirm('整张影像的假触发标注尚未保存；切换目标会丢失该修改。继续切换吗？')) return
-      } else if (currentIndex !== null) {
+      if (currentIndex !== null) {
         storeDetectionDraft(record, currentIndex)
       } else if (
         hasUnsavedAnnotationChanges(record)
@@ -317,14 +321,41 @@ export function useReviewWorkspace({
 
   function hasUnsavedAnnotationChanges(record: ImageRecord): boolean {
     const baseline = record.annotation
+    const isAnimal = form.category === 'animal'
+    const isFalseTrigger = form.category === 'false-trigger'
     return form.category !== (baseline?.category ?? 'animal')
-      || form.taxonName.trim() !== (baseline?.taxonName || '')
-      || form.englishName.trim() !== (baseline?.englishName || '')
-      || form.scientificName.trim() !== (baseline?.scientificName || '')
-      || form.count !== (baseline?.count ?? 1)
-      || form.individualId.trim() !== (baseline?.individualId || '')
+      || (isAnimal && (
+        form.taxonName.trim() !== (baseline?.taxonName || '')
+        || form.englishName.trim() !== (baseline?.englishName || '')
+        || form.scientificName.trim() !== (baseline?.scientificName || '')
+      ))
+      || (!isFalseTrigger && (
+        form.count !== (baseline?.count ?? 1)
+        || form.individualId.trim() !== (baseline?.individualId || '')
+      ))
       || form.notes.trim() !== (baseline?.notes || '')
       || form.annotatedBy.trim() !== (baseline?.annotatedBy || '')
+  }
+
+  function markImageFalseTrigger(): boolean {
+    const record = currentRecord.value
+    if (!record) return false
+    const detectionIndex = selectedDetectionIndex.value
+    const hasPendingTargetWork = hasDetectionDrafts(record)
+      || record.detections.some((detection) => detection.annotation?.verified)
+      || (detectionIndex !== null && hasUnsavedDetectionChanges(record, detectionIndex))
+    if (
+      record.detections.length > 0
+      && hasPendingTargetWork
+      && !window.confirm('标记整张影像为假触发会覆盖并排除本张影像的所有目标标注。是否继续？')
+    ) return false
+    if (detectionIndex !== null) storeDetectionDraft(record, detectionIndex)
+    storeImageMetadataDraft(record)
+    selectedSpeciesCandidate.value = null
+    selectedDetectionId.value = null
+    loadAnnotationForm(record)
+    form.category = 'false-trigger'
+    return true
   }
 
   watch(currentRecord, (record, previousRecord) => {
@@ -622,11 +653,15 @@ export function useReviewWorkspace({
     if (!record) return
     const detectionIndex = selectedDetectionIndex.value
     const count = typeof form.count === 'number' ? form.count : undefined
-    if (count !== undefined && (!Number.isInteger(count) || count < 1)) {
+    if (
+      form.category !== 'false-trigger'
+      && count !== undefined
+      && (!Number.isInteger(count) || count < 1)
+    ) {
       showError('数量须为空或大于等于 1 的整数。')
       return
     }
-    if (detectionIndex !== null && form.category !== 'false-trigger') {
+    if (detectionIndex !== null) {
       storeDetectionDraft(record, detectionIndex, true)
     }
     storeImageMetadataDraft(record)
@@ -657,14 +692,14 @@ export function useReviewWorkspace({
       taxonName: form.category === 'animal' ? form.taxonName.trim() || undefined : undefined,
       englishName: form.category === 'animal' ? form.englishName.trim() || undefined : undefined,
       scientificName: form.category === 'animal' ? form.scientificName.trim() || undefined : undefined,
-      count,
-      individualId: form.individualId.trim() || undefined,
+      count: form.category !== 'false-trigger' ? count : undefined,
+      individualId: form.category !== 'false-trigger' ? form.individualId.trim() || undefined : undefined,
       notes: form.notes.trim() || undefined,
       annotatedBy: form.annotatedBy.trim() || '未填写',
       annotatedAt,
     }
     const updated = await persistImageUpdate(record.id, (latest) => {
-      if (detectionIndex !== null && form.category !== 'false-trigger') {
+      if (detectionIndex !== null) {
         const detections = latest.detections.map((detection, index) => {
           const draft = detectionDrafts.get(detectionDraftKey(latest, detection, index))
           if (draft) {
@@ -712,7 +747,7 @@ export function useReviewWorkspace({
     if (currentProject.value) {
       projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
     }
-    if (form.category === 'false-trigger') {
+    if (detectionIndex === null && form.category === 'false-trigger') {
       selectedDetectionId.value = null
     }
     if (moveNext) {
@@ -938,17 +973,24 @@ export function useReviewWorkspace({
       : '已填入英文俗名和学名；本地词表暂无中文名，请手动补充。')
   }
 
-  function detectionLabel(detection: Detection): string {
+  function detectionDisplayCategory(detection: Detection): DetectionAnnotation['category'] {
     const record = currentRecord.value
     const index = record?.detections.indexOf(detection) ?? -1
     const isSelected = index >= 0 && index === selectedDetectionIndex.value
     const annotation = detection.annotation
       ?? (record?.annotation?.verified && !record.annotation.isFalseTrigger ? record.annotation : undefined)
-    const category = isSelected
-      ? form.category
-      : annotation?.category ?? detection.category
-    if (category === 'false-trigger') return '假触发'
+    return isSelected ? form.category : annotation?.category ?? detection.category
+  }
+
+  function detectionLabel(detection: Detection): string {
+    const category = detectionDisplayCategory(detection)
+    if (category === 'false-trigger') return '误检'
     if (category !== 'animal') return detectionCategoryNames[category]
+    const record = currentRecord.value
+    const index = record?.detections.indexOf(detection) ?? -1
+    const isSelected = index >= 0 && index === selectedDetectionIndex.value
+    const annotation = detection.annotation
+      ?? (record?.annotation?.verified && !record.annotation.isFalseTrigger ? record.annotation : undefined)
     const annotationNames = isSelected
       ? [form.taxonName.trim(), form.englishName.trim()].filter(Boolean)
       : [annotation?.taxonName, annotation?.englishName].filter(Boolean)
@@ -967,6 +1009,7 @@ export function useReviewWorkspace({
       ?? detection.annotation
       ?? (record.annotation?.verified && !record.annotation.isFalseTrigger ? record.annotation : undefined)
     const category = detectionReviewCategory(record, detection)
+    if (category === 'false-trigger') return '误检'
     if (category !== 'animal') return detectionCategoryNames[category]
     return annotation?.taxonName
       || annotation?.englishName
@@ -975,19 +1018,18 @@ export function useReviewWorkspace({
       || detectionCategoryNames[category]
   }
 
-  function detectionReviewCategory(record: ImageRecord, detection: Detection): Detection['category'] {
+  function detectionReviewCategory(record: ImageRecord, detection: Detection): DetectionAnnotation['category'] {
     const index = record.detections.indexOf(detection)
     if (
       index >= 0
       && record.id === currentRecord.value?.id
       && index === selectedDetectionIndex.value
-      && form.category !== 'false-trigger'
     ) return form.category
     const draft = index >= 0 ? detectionDrafts.get(detectionDraftKey(record, detection, index)) : undefined
     const annotation = draft
       ?? detection.annotation
       ?? (record.annotation?.verified && !record.annotation.isFalseTrigger ? record.annotation : undefined)
-    return annotation?.category && annotation.category !== 'false-trigger'
+    return annotation?.category
       ? annotation.category
       : detection.category
   }
@@ -996,6 +1038,8 @@ export function useReviewWorkspace({
     if (record.annotation?.isFalseTrigger) return '影像已标为空拍'
     const index = record.detections.indexOf(detection)
     if (index >= 0 && detectionDrafts.has(detectionDraftKey(record, detection, index))) return '未保存'
+    if (index === selectedDetectionIndex.value && hasUnsavedDetectionChanges(record, index)) return '未保存'
+    if (detection.annotation?.verified && detection.annotation.category === 'false-trigger') return '已标记误检'
     if (detection.annotation?.verified) return '已独立标注'
     if (record.annotation?.verified) return '继承影像级标注'
     return '待标注'
@@ -1030,9 +1074,12 @@ export function useReviewWorkspace({
 
   function detectionOverlayLabel(detection: Detection): string {
     const label = detectionLabel(detection)
-    const confidence = form.category === 'animal' && detection.category === 'animal'
-      ? selectedSpeciesConfidence(detection) ?? speciesNetConfidence(detection)
-      : detectorConfidence(detection)
+    const category = detectionDisplayCategory(detection)
+    const confidence = category === detection.category
+      ? category === 'animal'
+        ? selectedSpeciesConfidence(detection) ?? speciesNetConfidence(detection)
+        : detectorConfidence(detection)
+      : undefined
     const targetIndex = currentRecord.value?.detections.indexOf(detection) ?? -1
     const targetLabel = currentRecord.value?.detections.length > 1 && targetIndex >= 0
       ? `目标${targetIndex + 1} · `
@@ -1086,8 +1133,7 @@ export function useReviewWorkspace({
       event.preventDefault()
       void saveAnnotation(true)
     } else if (event.key.toLowerCase() === 'd') {
-      form.category = 'false-trigger'
-      void saveAnnotation(true)
+      if (markImageFalseTrigger()) void saveAnnotation(true)
     } else if (event.key.toLowerCase() === 'a') {
       form.category = 'animal'
       document.getElementById('taxon-name')?.focus()
@@ -1204,6 +1250,7 @@ export function useReviewWorkspace({
     imageInput,
     imageUnavailableHint,
     isDetectionReviewed,
+    markImageFalseTrigger,
     onFilesDropped,
     onFilesSelected,
     pendingRecords,

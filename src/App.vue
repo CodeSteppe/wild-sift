@@ -117,6 +117,7 @@ const {
   goToNext,
   goToPrevious,
   goToRecord,
+  markImageFalseTrigger,
   forgetImageSources,
   hasImageSource,
   imageCanvasElement,
@@ -525,7 +526,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                       :aria-pressed="selectedDetectionIndex === index"
                       @click="selectDetection(index)"
                     >
-                      <b>目标 {{ index + 1 }} · {{ detectionReviewCategory(currentRecord, detection) === 'animal' ? '动物' : detectionReviewCategory(currentRecord, detection) === 'person' ? '人员' : '车辆' }}</b>
+                      <b>目标 {{ index + 1 }} · {{ detectionReviewCategory(currentRecord, detection) === 'false-trigger' ? '误检' : detectionReviewCategory(currentRecord, detection) === 'animal' ? '动物' : detectionReviewCategory(currentRecord, detection) === 'person' ? '人员' : '车辆' }}</b>
                       <small>{{ detectionReviewLabel(currentRecord, detection) }}</small>
                       <span>{{ detectionReviewStatus(currentRecord, detection) }}</span>
                     </button>
@@ -537,9 +538,26 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                     <button :class="{ selected: form.category === 'animal' }" @click="form.category = 'animal'"><span>♧</span>动物 <kbd>A</kbd></button>
                     <button :class="{ selected: form.category === 'person' }" @click="form.category = 'person'"><span>♙</span>人员 <kbd>P</kbd></button>
                     <button :class="{ selected: form.category === 'vehicle' }" @click="form.category = 'vehicle'"><span>▰</span>车辆 <kbd>V</kbd></button>
-                    <button :class="{ selected: form.category === 'false-trigger' }" @click="form.category = 'false-trigger'"><span>◌</span>整张影像假触发 <kbd>D</kbd></button>
+                    <button
+                      v-if="selectedDetectionIndex !== null"
+                      :class="{ selected: form.category === 'false-trigger' }"
+                      @click="form.category = 'false-trigger'"
+                    ><span>◌</span>当前目标误检</button>
+                    <button
+                      v-else
+                      :class="{ selected: form.category === 'false-trigger' }"
+                      @click="form.category = 'false-trigger'"
+                    ><span>◌</span>整张影像假触发 <kbd>D</kbd></button>
                   </div>
-                  <small v-if="selectedDetectionIndex !== null" class="field-hint">选择“整张影像假触发”会将整张照片标记为空拍。</small>
+                  <button
+                    v-if="selectedDetectionIndex !== null"
+                    type="button"
+                    class="text-button danger-text image-false-trigger"
+                    @click="markImageFalseTrigger"
+                  >将整张影像标记为假触发</button>
+                  <small v-if="selectedDetectionIndex !== null" class="field-hint">
+                    {{ form.category === 'false-trigger' ? '只将当前检测框标记为误检；其他目标不受影响。' : '若整张影像没有真实目标，可单独将整张影像标记为假触发。' }}
+                  </small>
                 </div>
                 <div v-if="form.category === 'animal'" class="form-section species-section">
                   <label class="field-label" for="taxon-name">中文俗名 <span>可选</span></label>

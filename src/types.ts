@@ -11,7 +11,7 @@ export interface SpeciesPrediction {
 
 export interface DetectionAnnotation {
   verified: boolean
-  category: DetectionCategory
+  category: AnnotationCategory
   taxonName?: string
   englishName?: string
   scientificName?: string

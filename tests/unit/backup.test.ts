@@ -141,7 +141,7 @@ describe('project backup schema', () => {
     })
   })
 
-  it('rejects false-trigger categories on individual detections', () => {
+  it('preserves false-trigger categories on individual detections', () => {
     const backup = {
       ...createProjectBackup(project, []),
       images: [{
@@ -158,6 +158,7 @@ describe('project backup schema', () => {
       }],
     }
 
-    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+    const restored = parseProjectBackup(JSON.stringify(backup))
+    expect(restored.images[0]?.detections[0]?.annotation?.category).toBe('false-trigger')
   })
 })

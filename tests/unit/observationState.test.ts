@@ -124,4 +124,38 @@ describe('per-detection review state', () => {
     expect(observations).toHaveLength(1)
     expect('isFalseTrigger' in observations[0]!.annotation).toBe(true)
   })
+
+  it('keeps a false detection reviewed without suppressing real detections', () => {
+    const falseAnnotation: DetectionAnnotation = {
+      verified: true,
+      category: 'false-trigger',
+      annotatedBy: 'Reviewer',
+      annotatedAt: '2025-01-01T00:00:00Z',
+    }
+    const record = makeRecord({
+      detections: [
+        {
+          id: 'false-box',
+          bbox: [0, 0, 0.4, 0.8],
+          category: 'animal',
+          annotation: falseAnnotation,
+        },
+        {
+          id: 'real-box',
+          bbox: [0.5, 0.1, 1, 0.9],
+          category: 'animal',
+          annotation: detectionAnnotation('Panthera uncia'),
+        },
+      ],
+    })
+
+    expect(isImageReviewed(record)).toBe(true)
+    expect(getImageObservations(record).map(({ annotation, detection }) => [
+      annotation.category,
+      detection?.id,
+    ])).toEqual([
+      ['false-trigger', 'false-box'],
+      ['animal', 'real-box'],
+    ])
+  })
 })
