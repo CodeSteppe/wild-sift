@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue'
 import { parseProjectBackup } from '../backup'
 import { countProjectImages, deleteProjects, importProject, listImages, listProjects } from '../db'
 import { messageOf } from '../errorMessage'
+import { isImageReviewed } from '../observationState'
 import { parseSitesCsv } from '../parsing'
 import type { ProjectFormState, ProjectStats, WorkspaceView } from '../appTypes'
 import type { Annotation, ImageRecord, Project } from '../types'
@@ -264,7 +265,7 @@ export function useProjectActions({
     })
     await importProject(project, demoRecords)
     projects.value = [project, ...projects.value]
-    projectStats.value[project.id] = { images: demoRecords.length, reviewed: demoRecords.filter((record) => record.annotation?.verified).length }
+    projectStats.value[project.id] = { images: demoRecords.length, reviewed: demoRecords.filter(isImageReviewed).length }
     await openProject(project)
     notify('演示项目已载入；这是用于体验流程的合成元数据。')
   }

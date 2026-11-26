@@ -1,0 +1,295 @@
+import { mkdir, readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import JSZip from 'jszip'
+
+async function saveDownload(page: Page, action: () => Promise<void>, destination: string): Promise<Buffer> {
+  const [download] = await Promise.all([page.waitForEvent('download'), action()])
+  await download.saveAs(destination)
+  return readFile(destination)
+}
+
+async function readZipEntry(archive: JSZip, name: string): Promise<string> {
+  const entry = archive.file(name)
+  if (!entry) throw new Error(`Missing archive entry: ${name}`)
+  return entry.async('string')
+}
+
+function parseCsvRow(line: string): string[] {
+  return line.slice(1, -1).split('","').map((field) => field.replaceAll('""', '"'))
+}
+
+test('annotates multiple detections independently and exports one observation per target', async ({ page }, testInfo) => {
+  const origin = 'http://127.0.0.1:4173'
+  const headers = {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Allow-Private-Network': 'true',
+  }
+  await page.route('http://127.0.0.1:8000/api/detect', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 200, headers })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      headers,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        detections: [
+          {
+            bbox: [0.05, 0.1, 0.4, 0.8],
+            category: 'animal',
+            speciesNetConfidence: 0.94,
+            detectorConfidence: 0.98,
+            speciesPrediction: {
+              label: 'snow leopard',
+              confidence: 0.94,
+              scientificName: 'Panthera uncia',
+              taxonRank: 'species',
+              source: 'classifier',
+            },
+          },
+          {
+            bbox: [0.55, 0.15, 0.95, 0.85],
+            category: 'animal',
+            speciesNetConfidence: 0.91,
+            detectorConfidence: 0.96,
+            speciesPrediction: {
+              label: 'wild boar',
+              confidence: 0.91,
+              scientificName: 'Sus scrofa',
+              taxonRank: 'species',
+              source: 'classifier',
+            },
+          },
+        ],
+      }),
+    })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
+  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('Multiple detections')
+  await page.locator('.project-modal select').first().selectOption('Z')
+  await page.locator('.project-modal input[type="file"]').setInputFiles({
+    name: 'sites.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from([
+      'siteId,siteName,lon,lat,deploymentStart,deploymentEnd',
+      'S1,Test site,104.1,30.7,2025-01-01T00:00:00Z,2025-12-31T23:59:59Z',
+    ].join('\r\n')),
+  })
+  await page.locator('.project-modal button[type="submit"]').click()
+  await page.getByRole('button', { name: '影像审核' }).click()
+  const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
+  await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
+  await page.getByRole('button', { name: /批量运行检测/ }).click()
+
+  const detectionRows = page.locator('.detection-review-item')
+  await expect(detectionRows).toHaveCount(2)
+  const overlayTargets = page.locator('.detection-overlay > g')
+  await expect(overlayTargets).toHaveCount(2)
+  await expect(overlayTargets.nth(0)).toHaveClass(/bbox-target-selected/)
+  await expect(overlayTargets.nth(0).locator('.bbox-label')).toContainText('目标1')
+  let predictionRows = page.locator('.species-predictions .species-prediction-row')
+  await expect(predictionRows).toHaveCount(1)
+  await expect(page.locator('.species-predictions')).toContainText(/snow leopard/i)
+  await predictionRows.getByRole('button', { name: '填入标注' }).click()
+  await expect(detectionRows.nth(0)).toHaveClass(/selected/)
+  await detectionRows.nth(0).click()
+  await page.locator('#taxon-name').fill('雪豹')
+  await page.locator('#english-name').fill('snow leopard')
+  await page.locator('#scientific-name').fill('Panthera uncia')
+  await page.locator('#site-select').selectOption('S1')
+  await page.locator('input[aria-label="拍摄时间"]').fill('2025-04-09T08:30:00')
+  await detectionRows.nth(1).click()
+  await expect(overlayTargets.nth(0)).not.toHaveClass(/bbox-target-selected/)
+  await expect(overlayTargets.nth(1)).toHaveClass(/bbox-target-selected/)
+  await expect(overlayTargets.nth(1).locator('.bbox-label')).toContainText('目标2')
+  await expect(detectionRows.nth(0)).toContainText('未保存')
+  predictionRows = page.locator('.species-predictions .species-prediction-row')
+  await expect(predictionRows).toHaveCount(1)
+  await expect(page.locator('.species-predictions')).toContainText(/wild boar/i)
+  await expect(page.locator('.species-predictions')).not.toContainText(/snow leopard/i)
+  await predictionRows.getByRole('button', { name: '填入标注' }).click()
+  await expect(detectionRows.nth(1)).toHaveClass(/selected/)
+  await page.locator('#taxon-name').fill('野猪')
+  await page.locator('#english-name').fill('wild boar')
+  await page.locator('#scientific-name').fill('Sus scrofa')
+  await page.getByRole('button', { name: /保存并下一张/ }).click()
+  await expect(page.locator('.annotation-panel-header .record-status')).toContainText('已审核')
+  await expect(detectionRows.nth(0)).toContainText('已独立标注')
+  await expect(detectionRows.nth(1)).toContainText('已独立标注')
+
+  const exportDirectory = testInfo.outputPath('multi-detection-exports')
+  await mkdir(exportDirectory, { recursive: true })
+  await page.getByRole('button', { name: '数据导出' }).click()
+
+  const backupBytes = await saveDownload(
+    page,
+    () => page.locator('.backup-card button').click(),
+    join(exportDirectory, 'multi-backup.json'),
+  )
+  const backup = JSON.parse(backupBytes.toString('utf8'))
+  expect(backup.images[0].annotation).toBeNull()
+  expect(backup.images[0].detections.map((detection: { annotation?: { scientificName?: string } }) =>
+    detection.annotation?.scientificName,
+  )).toEqual(['Panthera uncia', 'Sus scrofa'])
+
+  const camtrapBytes = await saveDownload(
+    page,
+    () => page.locator('.export-featured button').click(),
+    join(exportDirectory, 'multi-camtrap-dp.zip'),
+  )
+  const camtrap = await JSZip.loadAsync(camtrapBytes)
+  const camtrapRows = (await readZipEntry(camtrap, 'observations.csv'))
+    .trimEnd()
+    .split(/\r?\n/)
+    .map(parseCsvRow)
+  expect(camtrapRows).toHaveLength(3)
+  const camtrapHeader = camtrapRows[0]!
+  const camtrapData = camtrapRows.slice(1)
+  expect(camtrapData.map((row) => row[camtrapHeader.indexOf('scientificName')])).toEqual([
+    'Panthera uncia',
+    'Sus scrofa',
+  ])
+  expect(new Set(camtrapData.map((row) => row[camtrapHeader.indexOf('observationID')])).size).toBe(2)
+  expect(camtrapData[0]?.[camtrapHeader.indexOf('mediaID')]).toBe(
+    camtrapData[1]?.[camtrapHeader.indexOf('mediaID')],
+  )
+  expect(camtrapData.map((row) => row[camtrapHeader.indexOf('bboxX')])).toEqual(['0.05', '0.55'])
+
+  const dwcaBytes = await saveDownload(
+    page,
+    () => page.getByRole('button', { name: /导出 DwC-A/ }).click(),
+    join(exportDirectory, 'multi-dwca.zip'),
+  )
+  const dwca = await JSZip.loadAsync(dwcaBytes)
+  const occurrences = (await readZipEntry(dwca, 'occurrence.txt'))
+    .trimEnd()
+    .split(/\r?\n/)
+    .map((row) => row.split('\t'))
+  expect(occurrences).toHaveLength(3)
+  const occurrenceHeader = occurrences[0]!
+  const occurrenceData = occurrences.slice(1)
+  const occurrenceIds = occurrenceData.map((row) => row[occurrenceHeader.indexOf('occurrenceID')])
+  expect(new Set(occurrenceIds).size).toBe(2)
+  expect(occurrenceData.map((row) => row[occurrenceHeader.indexOf('scientificName')])).toEqual([
+    'Panthera uncia',
+    'Sus scrofa',
+  ])
+  expect(occurrenceData[0]?.[occurrenceHeader.indexOf('occurrenceRemarks')]).toContain('bboxX=0.05')
+
+  const multimedia = (await readZipEntry(dwca, 'multimedia.txt'))
+    .trimEnd()
+    .split(/\r?\n/)
+    .map((row) => row.split('\t'))
+  expect(multimedia).toHaveLength(3)
+  const multimediaHeader = multimedia[0]!
+  expect(multimedia.slice(1).map((row) => row[multimediaHeader.indexOf('coreid')])).toEqual(occurrenceIds)
+  expect(multimedia[1]?.[multimediaHeader.indexOf('identifier')]).toBe(
+    multimedia[2]?.[multimediaHeader.indexOf('identifier')],
+  )
+
+  const workbookBytes = await saveDownload(
+    page,
+    () => page.getByRole('button', { name: /导出台账/ }).click(),
+    join(exportDirectory, 'multi-workbook.xlsx'),
+  )
+  const workbook = await JSZip.loadAsync(workbookBytes)
+  const worksheet = await readZipEntry(workbook, 'xl/worksheets/sheet1.xml')
+  expect(worksheet.match(/<row /g)).toHaveLength(3)
+  expect(worksheet).toContain('Panthera uncia')
+  expect(worksheet).toContain('Sus scrofa')
+})
+
+test('omits single-target controls and excludes stale species names for person annotations', async ({ page }, testInfo) => {
+  const origin = 'http://127.0.0.1:4173'
+  const headers = {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Allow-Private-Network': 'true',
+  }
+  await page.route('http://127.0.0.1:8000/api/detect', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 200, headers })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      headers,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        detections: [{
+          bbox: [0.05, 0.1, 0.4, 0.8],
+          category: 'animal',
+          speciesNetConfidence: 0.94,
+          detectorConfidence: 0.98,
+          speciesPrediction: {
+            label: 'snow leopard',
+            confidence: 0.94,
+            scientificName: 'Panthera uncia',
+            taxonRank: 'species',
+            source: 'classifier',
+          },
+        }],
+      }),
+    })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
+  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('Single detection')
+  await page.locator('.project-modal button[type="submit"]').click()
+  await page.getByRole('button', { name: '影像审核' }).click()
+  const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
+  await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
+  await page.getByRole('button', { name: /批量运行检测/ }).click()
+
+  const overlayTarget = page.locator('.detection-overlay > g')
+  await expect(overlayTarget).toHaveCount(1)
+  await expect(overlayTarget).not.toHaveClass(/bbox-target-selected/)
+  await expect(overlayTarget.locator('.bbox-label')).not.toContainText('目标1')
+  await expect(page.locator('.detection-review-section')).toHaveCount(0)
+  await expect(page.locator('.annotation-panel')).not.toContainText('目标 1')
+
+  await page.locator('#taxon-name').fill('雪豹')
+  await page.locator('#english-name').fill('snow leopard')
+  await page.locator('#scientific-name').fill('Panthera uncia')
+  await page.getByRole('button', { name: /人员/ }).click()
+  await page.locator('.action-save-later').click()
+  await expect(page.locator('.annotation-panel .record-status')).toContainText('已审核')
+  await page.getByRole('button', { name: '数据导出' }).click()
+
+  const exportDirectory = testInfo.outputPath('single-person-exports')
+  await mkdir(exportDirectory, { recursive: true })
+  const camtrapBytes = await saveDownload(
+    page,
+    () => page.locator('.export-featured button').click(),
+    join(exportDirectory, 'single-person-camtrap-dp.zip'),
+  )
+  const camtrap = await JSZip.loadAsync(camtrapBytes)
+  const camtrapRows = (await readZipEntry(camtrap, 'observations.csv'))
+    .trimEnd()
+    .split(/\r?\n/)
+    .map(parseCsvRow)
+  expect(camtrapRows).toHaveLength(2)
+  const camtrapHeader = camtrapRows[0]!
+  const camtrapObservation = camtrapRows[1]!
+  expect(camtrapObservation[camtrapHeader.indexOf('observationType')]).toBe('human')
+  expect(camtrapObservation[camtrapHeader.indexOf('scientificName')]).toBe('')
+  expect(camtrapObservation[camtrapHeader.indexOf('observationComments')]).not.toContain('English common name')
+
+  const workbookBytes = await saveDownload(
+    page,
+    () => page.getByRole('button', { name: /导出台账/ }).click(),
+    join(exportDirectory, 'single-person-workbook.xlsx'),
+  )
+  const workbook = await JSZip.loadAsync(workbookBytes)
+  const worksheet = await readZipEntry(workbook, 'xl/worksheets/sheet1.xml')
+  expect(worksheet).not.toContain('Panthera uncia')
+  expect(worksheet).not.toContain('snow leopard')
+})

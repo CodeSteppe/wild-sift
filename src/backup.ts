@@ -1,4 +1,4 @@
-import type { Annotation, Detection, ImageRecord, Project, Site } from './types'
+import type { Annotation, Detection, DetectionAnnotation, ImageRecord, Project, Site } from './types'
 
 export interface ProjectBackup {
   project: Project
@@ -115,6 +115,10 @@ function isProject(value: unknown): value is Project {
 
 function isDetection(value: unknown): value is Detection {
   if (!isObjectRecord(value) || !isNormalizedBoundingBox(value.bbox)) return false
+  const annotation = value.annotation
+  const validAnnotation = annotation === undefined
+    || annotation === null
+    || isDetectionAnnotation(annotation)
   const prediction = value.speciesPrediction
   const validPrediction = prediction === undefined
     || prediction === null
@@ -122,10 +126,12 @@ function isDetection(value: unknown): value is Detection {
   const candidates = value.speciesCandidates
   const validCandidates = candidates === undefined
     || (Array.isArray(candidates) && candidates.every(isSpeciesPrediction))
-  return isDetectionCategory(value.category)
+  return isOptionalString(value.id)
+    && isDetectionCategory(value.category)
     && isConfidence(value.speciesNetConfidence, true)
     && isConfidence(value.detectorConfidence, true)
     && isConfidence(value.confidence)
+    && validAnnotation
     && validPrediction
     && validCandidates
 }
@@ -146,6 +152,23 @@ function isAnnotation(value: unknown): value is Annotation {
     && validCount
     && isOptionalString(value.individualId)
     && isOptionalString(value.notes)
+}
+
+function isDetectionAnnotation(value: unknown): value is DetectionAnnotation {
+  if (!isObjectRecord(value)) return false
+  const count = value.count
+  const validCount = count === undefined
+    || (typeof count === 'number' && Number.isInteger(count) && count >= 1)
+  return typeof value.verified === 'boolean'
+    && isDetectionCategory(value.category)
+    && isOptionalString(value.taxonName)
+    && isOptionalString(value.englishName)
+    && isOptionalString(value.scientificName)
+    && validCount
+    && isOptionalString(value.individualId)
+    && isOptionalString(value.notes)
+    && isString(value.annotatedBy)
+    && isString(value.annotatedAt)
 }
 
 function isImageRecord(value: unknown, projectId: string): value is ImageRecord {

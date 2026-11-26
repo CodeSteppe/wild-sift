@@ -2,9 +2,10 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type Ref } 
 import { deleteImageRecord, updateImageRecord as updateStoredImageRecord } from '../db'
 import { messageOf } from '../errorMessage'
 import { makeImageRecord } from '../parsing'
+import { isDetectionReviewed, isImageReviewed } from '../observationState'
 import { bilingualSpeciesName, chineseSpeciesName, englishSpeciesName } from '../speciesNames'
 import type { WorkspaceView, ProjectStats } from '../appTypes'
-import type { Annotation, AnnotationCategory, Detection, ImageRecord, Project, SpeciesPrediction } from '../types'
+import type { Annotation, AnnotationCategory, Detection, DetectionAnnotation, ImageRecord, Project, SpeciesPrediction } from '../types'
 
 const detectionCategoryNames: Record<Detection['category'], string> = {
   animal: '动物 / animal',
@@ -23,6 +24,12 @@ interface UseReviewWorkspaceOptions {
   showError: (message: string) => void
 }
 
+interface ImageMetadataDraft {
+  siteId: string
+  captureTime: string
+  cameraId: string
+}
+
 export function useReviewWorkspace({
   currentProject,
   records,
@@ -34,6 +41,9 @@ export function useReviewWorkspace({
   showError,
 }: UseReviewWorkspaceOptions) {
   const localFiles = new Map<string, File>()
+  const detectionDrafts = reactive(new Map<string, DetectionAnnotation>())
+  const imageMetadataDrafts = new Map<string, ImageMetadataDraft>()
+  let skipDraftCaptureForImageId: string | null = null
   let previewRequest = 0
   const currentIndex = ref(0)
   const query = ref('')
@@ -57,6 +67,7 @@ export function useReviewWorkspace({
     detection: Detection
     candidate: SpeciesPrediction
   } | null>(null)
+  const selectedDetectionId = ref<string | null>(null)
   const detectorUrl = ref('http://127.0.0.1:8000')
   const busy = ref(false)
   const detectionProgress = ref(0)
@@ -80,20 +91,45 @@ export function useReviewWorkspace({
     cameraId: '',
   })
 
-  const reviewedRecords = computed(() => records.value.filter((record) => record.annotation?.verified).length)
+  const reviewedRecords = computed(() => records.value.filter(isImageReviewed).length)
   const pendingRecords = computed(() => records.value.length - reviewedRecords.value)
   const cameras = computed(() => [...new Set(records.value.map((record) => record.cameraId).filter(Boolean))].sort() as string[])
-  const speciesOptions = computed(() => [...new Set(records.value.map((record) => record.annotation?.taxonName).filter(Boolean))].sort() as string[])
+  const speciesOptions = computed(() => [...new Set(records.value.flatMap((record) => [
+    record.annotation?.taxonName,
+    ...record.detections.map((detection) => detection.annotation?.taxonName),
+  ]).filter(Boolean))].sort() as string[])
   const searchText = computed(() => query.value.trim().toLowerCase())
+  function detectionKey(record: ImageRecord, detection: Detection, index: number): string {
+    return detection.id || `legacy:${record.id}:${index}`
+  }
+  function detectionDraftKey(record: ImageRecord, detection: Detection, index: number): string {
+    return `${record.id}:${detectionKey(record, detection, index)}`
+  }
+  const selectedDetectionIndex = computed(() => {
+    const record = currentRecord.value
+    if (!record || !selectedDetectionId.value) return null
+    const index = record.detections.findIndex(
+      (detection, detectionIndex) => detectionKey(record, detection, detectionIndex) === selectedDetectionId.value,
+    )
+    return index >= 0 ? index : null
+  })
+  const selectedDetection = computed(() => {
+    const index = selectedDetectionIndex.value
+    return index === null ? null : currentRecord.value?.detections[index] ?? null
+  })
   function matchesReviewFilters(record: ImageRecord, includeSiteFilter = true): boolean {
-    if (filterMode.value === 'pending' && record.annotation?.verified) return false
-    if (filterMode.value === 'reviewed' && !record.annotation?.verified) return false
+    if (filterMode.value === 'pending' && isImageReviewed(record)) return false
+    if (filterMode.value === 'reviewed' && !isImageReviewed(record)) return false
     if (filterMode.value === 'empty' && !record.annotation?.isFalseTrigger) return false
     if (filterMode.value === 'detections' && record.detections.length === 0) return false
     if (filterMode.value === 'metadata' && record.captureTime && record.cameraId) return false
     if (cameraFilter.value && record.cameraId !== cameraFilter.value) return false
     if (includeSiteFilter && siteFilter.value && record.siteId !== siteFilter.value) return false
-    if (speciesFilter.value && record.annotation?.taxonName !== speciesFilter.value) return false
+    const annotatedSpecies = [
+      record.annotation?.taxonName,
+      ...record.detections.map((detection) => detection.annotation?.taxonName),
+    ]
+    if (speciesFilter.value && !annotatedSpecies.includes(speciesFilter.value)) return false
     if (startDateFilter.value && (record.captureTime || '').slice(0, 10) < startDateFilter.value) return false
     if (endDateFilter.value && (record.captureTime || '').slice(0, 10) > endDateFilter.value) return false
     const speciesLabels = record.detections.flatMap((detection) => [
@@ -107,6 +143,11 @@ export function useReviewWorkspace({
       record.annotation?.taxonName,
       record.annotation?.englishName,
       record.annotation?.scientificName,
+      ...record.detections.flatMap((detection) => [
+        detection.annotation?.taxonName,
+        detection.annotation?.englishName,
+        detection.annotation?.scientificName,
+      ]),
       speciesLabels,
     ].filter(Boolean).join(' ').toLowerCase()
     return !searchText.value || searchable.includes(searchText.value)
@@ -115,25 +156,27 @@ export function useReviewWorkspace({
   const siteBindingTargets = computed(() => records.value.filter((record) => matchesReviewFilters(record, false)))
   const currentRecord = computed(() => filteredRecords.value[currentIndex.value] ?? null)
   const speciesPredictions = computed(() => {
-    if (form.category !== 'animal') return []
-    return currentRecord.value?.detections.filter(
-      (detection) => detection.speciesPrediction
-        && detection.speciesPrediction.confidence >= speciesConfidenceThreshold.value,
-    ) ?? []
+    const detection = selectedDetection.value
+    if (
+      form.category !== 'animal'
+      || !detection?.speciesPrediction
+      || detection.speciesPrediction.confidence < speciesConfidenceThreshold.value
+    ) return []
+    return [detection]
   })
   const speciesCandidatePredictions = computed(() => {
-    if (form.category !== 'animal') return []
-    return currentRecord.value?.detections
-      .filter((detection) => detection.category === 'animal')
-      .flatMap((detection) => (detection.speciesCandidates ?? []).map((candidate) => ({
+    const detection = selectedDetection.value
+    if (form.category !== 'animal' || detection?.category !== 'animal') return []
+    return (detection.speciesCandidates ?? []).map((candidate) => ({
         detection,
         candidate,
-      }))) ?? []
+      }))
   })
   const visibleDetections = computed(() => {
     const detections = currentRecord.value?.detections ?? []
     if (form.category !== 'animal') return detections
-    return detections.filter((detection) => {
+    return detections.filter((detection, index) => {
+      if (index === selectedDetectionIndex.value) return true
       if (detection.category !== 'animal') return true
       const confidence = speciesNetConfidence(detection)
       return confidence !== undefined && confidence >= speciesConfidenceThreshold.value
@@ -148,7 +191,156 @@ export function useReviewWorkspace({
     ? detectionOverlayWidth.value / currentImageAspectRatio.value
     : 100)
 
-  watch(currentRecord, (record) => {
+  function loadAnnotationForm(record: ImageRecord, detection?: Detection, detectionIndex = -1): void {
+    const index = detection
+      ? detectionIndex >= 0 ? detectionIndex : record.detections.indexOf(detection)
+      : -1
+    const draft = index >= 0 && detection
+      ? detectionDrafts.get(detectionDraftKey(record, detection, index))
+      : undefined
+    const annotation = draft
+      ?? detection?.annotation
+      ?? (record.annotation?.isFalseTrigger ? undefined : record.annotation)
+    const metadata = imageMetadataDrafts.get(record.id)
+    form.category = annotation?.category || detection?.category || record.annotation?.category || 'animal'
+    const hasAnimalAnnotation = annotation?.category === 'animal'
+    form.taxonName = hasAnimalAnnotation ? annotation?.taxonName || '' : ''
+    form.englishName = hasAnimalAnnotation ? annotation?.englishName || '' : ''
+    form.scientificName = hasAnimalAnnotation ? annotation?.scientificName || '' : ''
+    form.count = annotation?.count ?? 1
+    form.individualId = annotation?.individualId || ''
+    form.notes = annotation?.notes || ''
+    form.annotatedBy = annotation?.annotatedBy || ''
+    form.siteId = metadata?.siteId ?? record.siteId ?? ''
+    form.captureTime = metadata?.captureTime ?? record.captureTime ?? ''
+    form.cameraId = metadata?.cameraId ?? record.cameraId ?? ''
+  }
+
+  function hasUnsavedDetectionChanges(record: ImageRecord, detectionIndex: number): boolean {
+    const detection = record.detections[detectionIndex]
+    if (!detection) return false
+    const annotation = detectionDrafts.get(detectionDraftKey(record, detection, detectionIndex))
+      ?? detection.annotation
+      ?? (record.annotation?.isFalseTrigger ? undefined : record.annotation)
+    const category = annotation?.category ?? detection.category
+    return form.category !== category
+      || form.taxonName.trim() !== (annotation?.taxonName || '')
+      || form.englishName.trim() !== (annotation?.englishName || '')
+      || form.scientificName.trim() !== (annotation?.scientificName || '')
+      || form.count !== (annotation?.count ?? 1)
+      || form.individualId.trim() !== (annotation?.individualId || '')
+      || form.notes.trim() !== (annotation?.notes || '')
+      || form.annotatedBy.trim() !== (annotation?.annotatedBy || '')
+  }
+
+  function storeImageMetadataDraft(record: ImageRecord): void {
+    const draft = {
+      siteId: form.siteId,
+      captureTime: form.captureTime,
+      cameraId: form.cameraId.trim(),
+    }
+    if (
+      draft.siteId === (record.siteId || '')
+      && draft.captureTime === (record.captureTime || '')
+      && draft.cameraId === (record.cameraId || '')
+    ) {
+      imageMetadataDrafts.delete(record.id)
+    } else {
+      imageMetadataDrafts.set(record.id, draft)
+    }
+  }
+
+  function storeDetectionDraft(record: ImageRecord, detectionIndex: number, force = false): void {
+    const detection = record.detections[detectionIndex]
+    if (
+      !detection
+      || form.category === 'false-trigger'
+      || (!force && !hasUnsavedDetectionChanges(record, detectionIndex))
+    ) return
+    const isAnimal = form.category === 'animal'
+    detectionDrafts.set(detectionDraftKey(record, detection, detectionIndex), {
+      verified: false,
+      category: form.category,
+      taxonName: isAnimal ? form.taxonName.trim() || undefined : undefined,
+      englishName: isAnimal ? form.englishName.trim() || undefined : undefined,
+      scientificName: isAnimal ? form.scientificName.trim() || undefined : undefined,
+      count: typeof form.count === 'number' ? form.count : undefined,
+      individualId: form.individualId.trim() || undefined,
+      notes: form.notes.trim() || undefined,
+      annotatedBy: form.annotatedBy.trim() || '未填写',
+      annotatedAt: new Date().toISOString(),
+    })
+  }
+
+  function clearDetectionDrafts(recordId: string): void {
+    for (const key of detectionDrafts.keys()) {
+      if (key.startsWith(`${recordId}:`)) detectionDrafts.delete(key)
+    }
+  }
+
+  function hasDetectionDrafts(record: ImageRecord): boolean {
+    for (const key of detectionDrafts.keys()) {
+      if (key.startsWith(`${record.id}:`)) return true
+    }
+    return false
+  }
+
+  function clearRecordDrafts(recordId: string): void {
+    imageMetadataDrafts.delete(recordId)
+    clearDetectionDrafts(recordId)
+  }
+
+  function activateDetection(index: number, record: ImageRecord): void {
+    const detection = record.detections[index]
+    if (!detection) return
+    selectedDetectionId.value = detectionKey(record, detection, index)
+    loadAnnotationForm(record, detection, index)
+  }
+
+  function selectDetection(index: number, record = currentRecord.value): void {
+    const detection = record?.detections[index]
+    if (!record || !detection) return
+    const currentIndex = selectedDetectionIndex.value
+    if (record.id === currentRecord.value?.id && currentIndex !== index) {
+      if (form.category === 'false-trigger' && hasUnsavedAnnotationChanges(record)) {
+        if (!window.confirm('整张影像的假触发标注尚未保存；切换目标会丢失该修改。继续切换吗？')) return
+      } else if (currentIndex !== null) {
+        storeDetectionDraft(record, currentIndex)
+      } else if (
+        hasUnsavedAnnotationChanges(record)
+        && !window.confirm('整张影像的标注尚未保存，切换到检测目标会丢失该修改。继续切换吗？')
+      ) return
+      storeImageMetadataDraft(record)
+    }
+    activateDetection(index, record)
+  }
+
+  function hasUnsavedAnnotationChanges(record: ImageRecord): boolean {
+    const baseline = record.annotation
+    return form.category !== (baseline?.category ?? 'animal')
+      || form.taxonName.trim() !== (baseline?.taxonName || '')
+      || form.englishName.trim() !== (baseline?.englishName || '')
+      || form.scientificName.trim() !== (baseline?.scientificName || '')
+      || form.count !== (baseline?.count ?? 1)
+      || form.individualId.trim() !== (baseline?.individualId || '')
+      || form.notes.trim() !== (baseline?.notes || '')
+      || form.annotatedBy.trim() !== (baseline?.annotatedBy || '')
+  }
+
+  watch(currentRecord, (record, previousRecord) => {
+    if (previousRecord && record?.id !== previousRecord.id) {
+      if (skipDraftCaptureForImageId === previousRecord.id) {
+        skipDraftCaptureForImageId = null
+      } else {
+        const previousIndex = previousRecord.detections.findIndex(
+          (detection, detectionIndex) => detectionKey(previousRecord, detection, detectionIndex) === selectedDetectionId.value,
+        )
+        if (previousIndex >= 0) storeDetectionDraft(previousRecord, previousIndex)
+        storeImageMetadataDraft(previousRecord)
+      }
+    } else if (previousRecord && skipDraftCaptureForImageId === previousRecord.id) {
+      skipDraftCaptureForImageId = null
+    }
     const selection = selectedSpeciesCandidate.value
     if (selection && (
       selection.recordId !== record?.id
@@ -160,19 +352,19 @@ export function useReviewWorkspace({
       resetForm()
       return
     }
-    const annotation = record.annotation
-    form.category = annotation?.category || 'animal'
-    form.taxonName = annotation?.taxonName || ''
-    form.englishName = annotation?.englishName || ''
-    form.scientificName = annotation?.scientificName || ''
-    form.count = annotation?.count ?? 1
-    form.individualId = annotation?.individualId || ''
-    form.notes = annotation?.notes || ''
-    form.annotatedBy = annotation?.annotatedBy || ''
-    form.siteId = record.siteId || ''
-    form.captureTime = record.captureTime || ''
-    form.cameraId = record.cameraId || ''
-  })
+    const existingIndex = record.detections.findIndex(
+      (detection, detectionIndex) => detectionKey(record, detection, detectionIndex) === selectedDetectionId.value,
+    )
+    if (!record.annotation?.isFalseTrigger && record.detections.length) {
+      const index = existingIndex >= 0
+        ? existingIndex
+        : Math.max(record.detections.findIndex((detection) => !isDetectionReviewed(record, detection)), 0)
+      activateDetection(index, record)
+    } else {
+      selectedDetectionId.value = null
+      loadAnnotationForm(record)
+    }
+  }, { immediate: true })
 
   watch(
     () => [form.taxonName, form.englishName, form.scientificName],
@@ -228,6 +420,7 @@ export function useReviewWorkspace({
 
   function resetForm(): void {
     selectedSpeciesCandidate.value = null
+    selectedDetectionId.value = null
     form.category = 'animal'
     form.taxonName = ''
     form.englishName = ''
@@ -243,6 +436,7 @@ export function useReviewWorkspace({
 
   function resetReviewState(): void {
     selectedSpeciesCandidate.value = null
+    selectedDetectionId.value = null
     currentIndex.value = 0
     query.value = ''
     siteFilter.value = ''
@@ -254,7 +448,16 @@ export function useReviewWorkspace({
 
   function forgetImageSources(imageIds: string[]): void {
     const deletedIds = new Set(imageIds)
+    if (currentRecord.value && deletedIds.has(currentRecord.value.id)) {
+      skipDraftCaptureForImageId = currentRecord.value.id
+    }
     for (const imageId of deletedIds) localFiles.delete(imageId)
+    for (const imageId of deletedIds) {
+      imageMetadataDrafts.delete(imageId)
+      for (const key of detectionDrafts.keys()) {
+        if (key.startsWith(`${imageId}:`)) detectionDrafts.delete(key)
+      }
+    }
     failedDetectionIds.value = failedDetectionIds.value.filter((imageId) => !deletedIds.has(imageId))
   }
 
@@ -417,52 +620,105 @@ export function useReviewWorkspace({
   async function saveAnnotation(moveNext = false): Promise<void> {
     const record = currentRecord.value
     if (!record) return
+    const detectionIndex = selectedDetectionIndex.value
     const count = typeof form.count === 'number' ? form.count : undefined
     if (count !== undefined && (!Number.isInteger(count) || count < 1)) {
       showError('数量须为空或大于等于 1 的整数。')
       return
     }
+    if (detectionIndex !== null && form.category !== 'false-trigger') {
+      storeDetectionDraft(record, detectionIndex, true)
+    }
+    storeImageMetadataDraft(record)
+    const invalidDraftIndex = record.detections.findIndex((detection, index) => {
+      const count = detectionDrafts.get(detectionDraftKey(record, detection, index))?.count
+      return count !== undefined && (!Number.isInteger(count) || count < 1)
+    })
+    if (invalidDraftIndex >= 0) {
+      showError(`目标 ${invalidDraftIndex + 1} 的数量须为空或大于等于 1 的整数。`)
+      activateDetection(invalidDraftIndex, record)
+      return
+    }
     const previousIndex = currentIndex.value
     const nextRecordId = filteredRecords.value[previousIndex + 1]?.id
-    const annotation: Annotation = {
+    const metadata = imageMetadataDrafts.get(record.id) ?? {
+      siteId: form.siteId,
+      captureTime: form.captureTime,
+      cameraId: form.cameraId.trim(),
+    }
+    const sharedFields = {
+      captureTime: metadata.captureTime || undefined,
+      cameraId: metadata.cameraId.trim() || undefined,
+      siteId: metadata.siteId || undefined,
+    }
+    const annotatedAt = new Date().toISOString()
+    const commonAnnotationFields = {
       verified: true,
-      isFalseTrigger: form.category === 'false-trigger',
-      category: form.category,
-      taxonName: form.taxonName.trim() || undefined,
-      englishName: form.englishName.trim() || undefined,
-      scientificName: form.scientificName.trim() || undefined,
+      taxonName: form.category === 'animal' ? form.taxonName.trim() || undefined : undefined,
+      englishName: form.category === 'animal' ? form.englishName.trim() || undefined : undefined,
+      scientificName: form.category === 'animal' ? form.scientificName.trim() || undefined : undefined,
       count,
       individualId: form.individualId.trim() || undefined,
       notes: form.notes.trim() || undefined,
       annotatedBy: form.annotatedBy.trim() || '未填写',
-      annotatedAt: new Date().toISOString(),
+      annotatedAt,
     }
-    const updated = await persistImageUpdate(record.id, (latest) => ({
-      ...latest,
-      captureTime: form.captureTime || undefined,
-      cameraId: form.cameraId.trim() || undefined,
-      siteId: form.siteId || undefined,
-      annotation,
-      status: 'reviewed',
-    }))
-    if (!updated) return
-    records.value = records.value.map((item) => item.id === record.id
-      ? {
-          ...item,
-          captureTime: updated.captureTime,
-          cameraId: updated.cameraId,
-          siteId: updated.siteId,
-          annotation: updated.annotation,
-          status: 'reviewed',
+    const updated = await persistImageUpdate(record.id, (latest) => {
+      if (detectionIndex !== null && form.category !== 'false-trigger') {
+        const detections = latest.detections.map((detection, index) => {
+          const draft = detectionDrafts.get(detectionDraftKey(latest, detection, index))
+          if (draft) {
+            return {
+              ...detection,
+              id: detection.id ?? crypto.randomUUID(),
+              annotation: { ...draft, verified: true },
+            }
+          }
+          return latest.annotation?.isFalseTrigger && detection.annotation
+            ? { ...detection, annotation: undefined }
+            : detection
+        })
+        const nextRecord: ImageRecord = {
+          ...latest,
+          ...sharedFields,
+          annotation: latest.annotation?.isFalseTrigger ? null : latest.annotation,
+          detections,
         }
-      : item)
+        return { ...nextRecord, status: isImageReviewed(nextRecord) ? 'reviewed' : 'detected' }
+      }
+
+      const annotation: Annotation = {
+        ...commonAnnotationFields,
+        isFalseTrigger: form.category === 'false-trigger',
+        category: form.category,
+      }
+      const detections = latest.annotation?.isFalseTrigger && !annotation.isFalseTrigger
+        ? latest.detections.map((detection) => detection.annotation
+            ? { ...detection, annotation: undefined }
+            : detection)
+        : latest.detections
+      return {
+        ...latest,
+        ...sharedFields,
+        annotation,
+        detections,
+        status: 'reviewed',
+      }
+    })
+    if (!updated) return
+    skipDraftCaptureForImageId = record.id
+    records.value = records.value.map((item) => item.id === record.id ? updated : item)
+    clearRecordDrafts(record.id)
     if (currentProject.value) {
       projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
+    }
+    if (form.category === 'false-trigger') {
+      selectedDetectionId.value = null
     }
     if (moveNext) {
       const nextIndex = nextRecordId ? filteredRecords.value.findIndex((item) => item.id === nextRecordId) : -1
       currentIndex.value = nextIndex >= 0 ? nextIndex : Math.min(previousIndex, filteredRecords.value.length - 1)
-    } else notify('标注已保存在本地。')
+    } else notify('本张影像的标注已保存在本地。')
   }
 
   async function bindSiteToAll(): Promise<void> {
@@ -506,6 +762,7 @@ export function useReviewWorkspace({
       status: 'reviewed' as const,
     }))
     if (!await persistImages(updated)) return
+    for (const record of targets) clearDetectionDrafts(record.id)
     records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
     if (currentProject.value) {
       projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
@@ -518,11 +775,14 @@ export function useReviewWorkspace({
       showError('推理队列运行期间不能批量修改标注。')
       return
     }
-    const targets = filteredRecords.value.filter((record) => record.annotation)
+    const targets = filteredRecords.value.filter((record) =>
+      record.annotation || record.detections.some((detection) => detection.annotation),
+    )
     if (!targets.length || !window.confirm(`清除筛选结果中 ${targets.length} 张影像的标注？此操作无法撤销。`)) return
     const updated = targets.map((record) => ({
       ...record,
       annotation: null,
+      detections: record.detections.map(({ annotation: _annotation, ...detection }) => detection),
       status: record.detections.length ? 'detected' as const : 'unprocessed' as const,
     }))
     if (!await persistImages(updated)) return
@@ -538,13 +798,20 @@ export function useReviewWorkspace({
       showError('推理队列运行期间不能批量修改标注。')
       return
     }
-    const targets = filteredRecords.value.filter((record) => record.annotation)
+    const targets = filteredRecords.value.filter((record) =>
+      record.annotation || record.detections.some((detection) => detection.annotation),
+    )
     if (!targets.length) return
-    const notes = window.prompt(`为筛选结果中的 ${targets.length} 条已标注影像设置备注：`, '')
+    const notes = window.prompt(`为筛选结果中的 ${targets.length} 张影像设置备注：`, '')
     if (notes === null) return
     const updated = targets.map((record) => ({
       ...record,
-      annotation: { ...record.annotation!, notes: notes.trim() || undefined },
+      annotation: record.annotation
+        ? { ...record.annotation, notes: notes.trim() || undefined }
+        : null,
+      detections: record.detections.map((detection) => detection.annotation
+        ? { ...detection, annotation: { ...detection.annotation, notes: notes.trim() || undefined } }
+        : detection),
     }))
     if (!await persistImages(updated)) return
     records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
@@ -556,6 +823,26 @@ export function useReviewWorkspace({
     if (busy.value) {
       showError('当前推理任务尚未结束。')
       return
+    }
+    const activeRecord = currentRecord.value
+    const activeDetectionIndex = selectedDetectionIndex.value
+    const hasUnsavedActiveAnnotation = (record: ImageRecord): boolean => {
+      if (record.id !== activeRecord?.id) return false
+      return activeDetectionIndex === null
+        ? hasUnsavedAnnotationChanges(record)
+        : hasUnsavedDetectionChanges(record, activeDetectionIndex)
+    }
+    const willDiscardAnnotations = targets.some((record) =>
+      record.detections.some((detection) => detection.annotation?.verified)
+      || hasDetectionDrafts(record)
+      || hasUnsavedActiveAnnotation(record),
+    )
+    if (
+      willDiscardAnnotations
+      && !window.confirm('重新运行检测会替换检测框，并清除已有的框级标注和当前未保存的标注修改。是否继续？')
+    ) return
+    if (activeRecord && targets.some((record) => record.id === activeRecord.id)) {
+      storeImageMetadataDraft(activeRecord)
     }
     busy.value = true
     detectionPaused.value = false
@@ -587,33 +874,34 @@ export function useReviewWorkspace({
         if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`)
         const result = await response.json() as { detections?: ImageRecord['detections'] }
         if (!Array.isArray(result.detections)) throw new Error('推理服务返回了无效结果。')
-        const targetCategory = record.id === currentRecord.value?.id
-          ? form.category
-          : record.annotation?.category ?? 'animal'
-        const confidenceThreshold = targetCategory === 'animal' ? speciesConfidenceThreshold.value : 0
         const detections = result.detections.filter((item) => {
-          if (targetCategory !== 'animal' || item.category !== 'animal') return true
+          if (item.category !== 'animal') return true
           if (item.speciesCandidates?.length) return true
           const confidence = speciesNetConfidence(item)
-          return confidence !== undefined && Number.isFinite(confidence) && confidence >= confidenceThreshold
+          return confidence !== undefined
+            && Number.isFinite(confidence)
+            && confidence >= speciesConfidenceThreshold.value
+        }).map((detection) => ({ ...detection, id: crypto.randomUUID() }))
+        const updated = await persistImageUpdate(record.id, (latest) => {
+          const nextRecord = {
+            ...latest,
+            annotation: latest.annotation?.isFalseTrigger && detections.length
+              ? null
+              : latest.annotation,
+            detections,
+          }
+          return {
+            ...nextRecord,
+            status: isImageReviewed(nextRecord) ? 'reviewed' : 'detected',
+          }
         })
-        const updated = await persistImageUpdate(record.id, (latest) => ({
-          ...latest,
-          detections,
-          status: latest.annotation?.verified ? 'reviewed' : 'detected',
-        }))
         if (!updated) {
           failedDetectionIds.value.push(record.id)
           detectionProgress.value += 1
           continue
         }
-        records.value = records.value.map((item) => item.id === record.id
-          ? {
-              ...item,
-              detections: updated.detections,
-              status: item.annotation?.verified ? 'reviewed' : updated.status,
-            }
-          : item)
+        clearDetectionDrafts(record.id)
+        records.value = records.value.map((item) => item.id === record.id ? updated : item)
       } catch (error) {
         failedDetectionIds.value.push(record.id)
         if (failedDetectionIds.value.length === 1) showError(`推理失败：${messageOf(error)}`)
@@ -627,6 +915,13 @@ export function useReviewWorkspace({
   }
 
   function applySpeciesSuggestion(detection: Detection, candidate?: SpeciesPrediction): void {
+    const activeDetection = selectedDetection.value
+    const matchesActiveDetection = activeDetection === detection
+      || Boolean(activeDetection?.id && detection.id && activeDetection.id === detection.id)
+    if (!matchesActiveDetection) {
+      showError('请先选中对应检测目标，再填入物种建议。')
+      return
+    }
     const suggestion = candidate ?? detection.speciesPrediction
     if (!suggestion) return
     const chineseName = chineseSpeciesName(suggestion)
@@ -644,17 +939,66 @@ export function useReviewWorkspace({
   }
 
   function detectionLabel(detection: Detection): string {
-    if (form.category !== 'animal' || detection.category !== 'animal') {
-      return detectionCategoryNames[detection.category]
-    }
-
-    const annotationNames = [form.taxonName.trim(), form.englishName.trim()].filter(Boolean)
+    const record = currentRecord.value
+    const index = record?.detections.indexOf(detection) ?? -1
+    const isSelected = index >= 0 && index === selectedDetectionIndex.value
+    const annotation = detection.annotation
+      ?? (record?.annotation?.verified && !record.annotation.isFalseTrigger ? record.annotation : undefined)
+    const category = isSelected
+      ? form.category
+      : annotation?.category ?? detection.category
+    if (category === 'false-trigger') return '假触发'
+    if (category !== 'animal') return detectionCategoryNames[category]
+    const annotationNames = isSelected
+      ? [form.taxonName.trim(), form.englishName.trim()].filter(Boolean)
+      : [annotation?.taxonName, annotation?.englishName].filter(Boolean)
     if (annotationNames.length) return annotationNames.join(' / ')
 
     const speciesPrediction = detection.speciesPrediction
     return speciesPrediction && speciesPrediction.confidence >= speciesConfidenceThreshold.value
       ? bilingualSpeciesName(speciesPrediction)
       : detectionCategoryNames.animal
+  }
+
+  function detectionReviewLabel(record: ImageRecord, detection: Detection): string {
+    const index = record.detections.indexOf(detection)
+    const draft = index >= 0 ? detectionDrafts.get(detectionDraftKey(record, detection, index)) : undefined
+    const annotation = draft
+      ?? detection.annotation
+      ?? (record.annotation?.verified && !record.annotation.isFalseTrigger ? record.annotation : undefined)
+    const category = detectionReviewCategory(record, detection)
+    if (category !== 'animal') return detectionCategoryNames[category]
+    return annotation?.taxonName
+      || annotation?.englishName
+      || annotation?.scientificName
+      || (detection.speciesPrediction ? bilingualSpeciesName(detection.speciesPrediction) : '')
+      || detectionCategoryNames[category]
+  }
+
+  function detectionReviewCategory(record: ImageRecord, detection: Detection): Detection['category'] {
+    const index = record.detections.indexOf(detection)
+    if (
+      index >= 0
+      && record.id === currentRecord.value?.id
+      && index === selectedDetectionIndex.value
+      && form.category !== 'false-trigger'
+    ) return form.category
+    const draft = index >= 0 ? detectionDrafts.get(detectionDraftKey(record, detection, index)) : undefined
+    const annotation = draft
+      ?? detection.annotation
+      ?? (record.annotation?.verified && !record.annotation.isFalseTrigger ? record.annotation : undefined)
+    return annotation?.category && annotation.category !== 'false-trigger'
+      ? annotation.category
+      : detection.category
+  }
+
+  function detectionReviewStatus(record: ImageRecord, detection: Detection): string {
+    if (record.annotation?.isFalseTrigger) return '影像已标为空拍'
+    const index = record.detections.indexOf(detection)
+    if (index >= 0 && detectionDrafts.has(detectionDraftKey(record, detection, index))) return '未保存'
+    if (detection.annotation?.verified) return '已独立标注'
+    if (record.annotation?.verified) return '继承影像级标注'
+    return '待标注'
   }
 
   function speciesNetConfidence(detection: Detection): number | undefined {
@@ -689,7 +1033,12 @@ export function useReviewWorkspace({
     const confidence = form.category === 'animal' && detection.category === 'animal'
       ? selectedSpeciesConfidence(detection) ?? speciesNetConfidence(detection)
       : detectorConfidence(detection)
-    return confidence === undefined ? label : `${label} ${confidencePercent(confidence)}`
+    const targetIndex = currentRecord.value?.detections.indexOf(detection) ?? -1
+    const targetLabel = currentRecord.value?.detections.length > 1 && targetIndex >= 0
+      ? `目标${targetIndex + 1} · `
+      : ''
+    const labelWithConfidence = confidence === undefined ? label : `${label} ${confidencePercent(confidence)}`
+    return `${targetLabel}${labelWithConfidence}`
   }
 
   async function checkDetector(): Promise<void> {
@@ -833,6 +1182,9 @@ export function useReviewWorkspace({
     detectionOverlayHeight,
     detectionOverlayLabel,
     detectionOverlayWidth,
+    detectionReviewCategory,
+    detectionReviewLabel,
+    detectionReviewStatus,
     detectionPaused,
     detectionProgress,
     detectionTotal,
@@ -851,6 +1203,7 @@ export function useReviewWorkspace({
     imageCanvasElement,
     imageInput,
     imageUnavailableHint,
+    isDetectionReviewed,
     onFilesDropped,
     onFilesSelected,
     pendingRecords,
@@ -860,6 +1213,8 @@ export function useReviewWorkspace({
     runDetection,
     reattachCurrentImage,
     reattachInput,
+    selectedDetectionIndex,
+    selectDetection,
     saveAnnotation,
     siteFilter,
     speciesConfidenceThreshold,

@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
+import { isImageReviewed } from './observationState'
 import type { ImageRecord, Project } from './types'
 
 interface WildSiftDB extends DBSchema {
@@ -59,7 +60,7 @@ export async function countProjectImages(projectId: string): Promise<{ images: n
   let reviewed = 0
   let cursor = await index.openCursor(projectId)
   while (cursor) {
-    if (cursor.value.annotation?.verified) reviewed += 1
+    if (isImageReviewed(cursor.value)) reviewed += 1
     cursor = await cursor.continue()
   }
   await tx.done

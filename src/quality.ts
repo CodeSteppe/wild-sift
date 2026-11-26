@@ -37,11 +37,32 @@ export function findQualityIssues(records: ImageRecord[], project: Project | nul
     if (!record.captureTime) issues.push({ title: `${record.fileName} 缺少拍摄时间`, detail: '文件名规则未识别时间，可在审核区手动补充。', recordId: record.id, type: 'metadata' })
     else if (!isValidIsoDateTime(record.captureTime)) issues.push({ title: `${record.fileName} 拍摄时间格式无效`, detail: '请检查时间是否为有效的 ISO 8601 日期时间。', recordId: record.id, type: 'metadata' })
     else if (Date.parse(record.captureTime) > Date.now() + 86400000) issues.push({ title: `${record.fileName} 拍摄时间在未来`, detail: record.captureTime, recordId: record.id, type: 'time' })
-    if (record.annotation?.verified && !record.annotation.isFalseTrigger && !record.siteId) {
+    const hasReviewedObservation = record.annotation?.verified
+      || record.detections.some((detection) => detection.annotation?.verified)
+    if (hasReviewedObservation && !record.annotation?.isFalseTrigger && !record.siteId) {
       issues.push({ title: `${record.fileName} 尚未绑定位点`, detail: '人工复核记录缺少位点关联。', recordId: record.id, type: 'site' })
     }
-    if (record.annotation?.verified && record.annotation.category === 'animal' && !record.annotation.scientificName) {
-      issues.push({ title: `${record.fileName} 缺少学名`, detail: '补充学名有助于分类学匹配和 DwC-A 导出。', recordId: record.id, type: 'taxon' })
+    const reviewedAnnotations = [
+      ...(record.annotation?.verified && !record.annotation.isFalseTrigger
+        ? [{ annotation: record.annotation, detectionIndex: undefined }]
+        : []),
+      ...(record.annotation?.verified && record.annotation.isFalseTrigger
+        ? []
+        : record.detections.flatMap((detection, detectionIndex) =>
+            detection.annotation?.verified
+              ? [{ annotation: detection.annotation, detectionIndex }]
+              : [],
+          )),
+    ]
+    for (const { annotation, detectionIndex } of reviewedAnnotations) {
+      if (annotation.category !== 'animal' || annotation.scientificName) continue
+      const target = detectionIndex === undefined ? '' : ` 检测框 ${detectionIndex + 1}`
+      issues.push({
+        title: `${record.fileName}${target} 缺少学名`,
+        detail: '补充学名有助于分类学匹配和 DwC-A 导出。',
+        recordId: record.id,
+        type: 'taxon',
+      })
     }
   }
   const sorted = [...records].filter((record) => record.cameraId && record.captureTime).sort((a, b) => a.captureTime!.localeCompare(b.captureTime!))

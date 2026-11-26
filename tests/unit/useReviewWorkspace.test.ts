@@ -1,6 +1,7 @@
 import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { listImages, saveImages } from '../../src/db'
+import { getImageObservations } from '../../src/observationState'
 import type { ProjectStats, WorkspaceView } from '../../src/appTypes'
 import { useReviewWorkspace } from '../../src/composables/useReviewWorkspace'
 import type { Detection, ImageRecord, Project, SpeciesPrediction } from '../../src/types'
@@ -68,14 +69,17 @@ describe('review workspace SpeciesNet overlay confidence', () => {
       const [selected, other] = detections
       if (!selected || !other) throw new Error('Expected both detections.')
 
+      workspace.speciesConfidenceThreshold.value = 0.99
+      expect(workspace.visibleDetections.value).toEqual([selected])
+      workspace.speciesConfidenceThreshold.value = 0.65
       workspace.applySpeciesSuggestion(selected, candidate)
 
-      expect(workspace.detectionOverlayLabel(selected)).toBe('雪豹 / Snow leopard 52%')
-      expect(workspace.detectionOverlayLabel(other)).toBe('雪豹 / Snow leopard 74%')
+      expect(workspace.detectionOverlayLabel(selected)).toBe('目标1 · 雪豹 / Snow leopard 52%')
+      expect(workspace.detectionOverlayLabel(other)).toBe('目标2 · Leopard 74%')
 
       workspace.form.englishName = 'Leopard'
       await nextTick()
-      expect(workspace.detectionOverlayLabel(selected)).toBe('雪豹 / Leopard 69%')
+      expect(workspace.detectionOverlayLabel(selected)).toBe('目标1 · 雪豹 / Leopard 69%')
     } finally {
       scope.stop()
       warning.mockRestore()
@@ -197,6 +201,80 @@ describe('review workspace record updates', () => {
     }
   })
 
+  it('confirms before rerunning detection over active edits or target drafts', async () => {
+    const projectId = 'detection-drafts-rerun-project'
+    const record = makeRecord('detection-drafts-rerun-image', projectId, {
+      detections: [
+        { id: 'target-1', bbox: [0.05, 0.1, 0.4, 0.8], category: 'animal' },
+        { id: 'target-2', bbox: [0.55, 0.15, 0.95, 0.85], category: 'animal' },
+      ],
+      status: 'detected',
+    })
+    await saveImages([record])
+    const { workspace, stop } = createWorkspace([record], projectId)
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('window', { confirm })
+
+    try {
+      workspace.form.taxonName = '未保存的雪豹'
+      await workspace.runDetection([record])
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(workspace.form.taxonName).toBe('未保存的雪豹')
+
+      workspace.selectDetection(1)
+      await workspace.runDetection([record])
+
+      expect(confirm).toHaveBeenCalledTimes(2)
+      expect(workspace.detectionReviewStatus(record, record.detections[0]!)).toBe('未保存')
+    } finally {
+      vi.unstubAllGlobals()
+      stop()
+    }
+  })
+
+  it('clears stale target annotations when correcting an image false-trigger label', async () => {
+    const projectId = 'false-trigger-correction-project'
+    const record = makeRecord('false-trigger-correction-image', projectId, {
+      annotation: {
+        verified: true,
+        isFalseTrigger: true,
+        category: 'false-trigger',
+        annotatedBy: 'Reviewer',
+        annotatedAt: '2025-01-01T00:00:00Z',
+      },
+      detections: [{
+        id: 'stale-target',
+        bbox: [0.1, 0.1, 0.8, 0.8],
+        category: 'animal',
+        annotation: {
+          verified: true,
+          category: 'animal',
+          scientificName: 'Panthera uncia',
+          annotatedBy: 'Reviewer',
+          annotatedAt: '2025-01-01T00:00:00Z',
+        },
+      }],
+      status: 'reviewed',
+    })
+    await saveImages([record])
+    const { workspace, stop } = createWorkspace([record], projectId)
+
+    try {
+      workspace.form.category = 'animal'
+      workspace.form.taxonName = '狮子'
+      workspace.form.scientificName = 'Panthera leo'
+      await workspace.saveAnnotation()
+
+      const saved = (await listImages(projectId))[0]
+      expect(saved?.annotation?.isFalseTrigger).toBe(false)
+      expect(saved?.detections[0]?.annotation).toBeUndefined()
+      expect(getImageObservations(saved!).map(({ annotation }) => annotation.scientificName))
+        .toEqual(['Panthera leo'])
+    } finally {
+      stop()
+    }
+  })
+
   it('uses the selected site as the target while preserving other filters', async () => {
     const projectId = 'site-binding-project'
     const records = [
@@ -313,6 +391,171 @@ describe('review workspace record updates', () => {
     try {
       workspace.query.value = 'panthera leo'
       expect(workspace.filteredRecords.value.map((item) => item.id)).toEqual([record.id])
+    } finally {
+      stop()
+    }
+  })
+
+  it('keeps target edits as drafts and saves all detections in one image-level save', async () => {
+    const projectId = 'multiple-observations-project'
+    const record = makeRecord('multiple-observations-image', projectId, {
+      detections: [
+        {
+          id: 'target-leopard',
+          bbox: [0.05, 0.1, 0.4, 0.8],
+          category: 'animal',
+          speciesNetConfidence: 0.92,
+        },
+        {
+          id: 'target-boar',
+          bbox: [0.55, 0.15, 0.95, 0.85],
+          category: 'animal',
+          speciesNetConfidence: 0.88,
+        },
+      ],
+      status: 'detected',
+    })
+    await saveImages([record])
+    const { workspace, stop } = createWorkspace([record], projectId)
+
+    try {
+      expect(workspace.selectedDetectionIndex.value).toBe(0)
+      workspace.form.taxonName = '雪豹'
+      workspace.form.scientificName = 'Panthera uncia'
+      workspace.selectDetection(1)
+
+      expect(workspace.detectionReviewStatus(record, record.detections[0]!)).toBe('未保存')
+      expect((await listImages(projectId))[0]?.detections.every((detection) => !detection.annotation)).toBe(true)
+
+      workspace.form.taxonName = '野猪'
+      workspace.form.scientificName = 'Sus scrofa'
+      await workspace.saveAnnotation(true)
+
+      const saved = (await listImages(projectId))[0]
+      expect(saved?.detections[0]?.annotation?.scientificName).toBe('Panthera uncia')
+      expect(saved?.detections[1]?.annotation?.scientificName).toBe('Sus scrofa')
+      expect(saved?.status).toBe('reviewed')
+      expect(workspace.reviewedRecords.value).toBe(1)
+    } finally {
+      stop()
+    }
+  })
+
+  it('does not save stale animal names when reclassifying a target as a person', async () => {
+    const projectId = 'reclassified-target-project'
+    const record = makeRecord('reclassified-target-image', projectId, {
+      detections: [{
+        id: 'target-animal',
+        bbox: [0.1, 0.1, 0.8, 0.8],
+        category: 'animal',
+      }],
+      status: 'detected',
+    })
+    await saveImages([record])
+    const { workspace, stop } = createWorkspace([record], projectId)
+
+    try {
+      workspace.form.category = 'person'
+      workspace.form.taxonName = '雪豹'
+      workspace.form.englishName = 'snow leopard'
+      workspace.form.scientificName = 'Panthera uncia'
+      await workspace.saveAnnotation()
+
+      const saved = (await listImages(projectId))[0]
+      const detection = saved?.detections[0]
+      expect(detection?.annotation?.category).toBe('person')
+      expect(detection?.annotation?.taxonName).toBeUndefined()
+      expect(detection?.annotation?.englishName).toBeUndefined()
+      expect(detection?.annotation?.scientificName).toBeUndefined()
+      expect(workspace.detectionReviewCategory(saved!, detection!)).toBe('person')
+      expect(workspace.detectionReviewLabel(saved!, detection!)).not.toContain('snow leopard')
+    } finally {
+      stop()
+    }
+  })
+
+  it('switches detection targets while preserving the previous target draft', () => {
+    const projectId = 'unsaved-detection-project'
+    const record = makeRecord('unsaved-detection-image', projectId, {
+      detections: [
+        { id: 'unsaved-target-1', bbox: [0.05, 0.1, 0.4, 0.8], category: 'animal' },
+        { id: 'unsaved-target-2', bbox: [0.55, 0.15, 0.95, 0.85], category: 'animal' },
+      ],
+      status: 'detected',
+    })
+    const { workspace, stop } = createWorkspace([record], projectId)
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('window', { confirm })
+
+    try {
+      workspace.form.taxonName = '未保存的物种'
+      workspace.selectDetection(1)
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(workspace.selectedDetectionIndex.value).toBe(1)
+      expect(workspace.detectionReviewStatus(record, record.detections[0]!)).toBe('未保存')
+      expect(workspace.form.taxonName).toBe('')
+
+      workspace.selectDetection(0)
+      expect(workspace.form.taxonName).toBe('未保存的物种')
+    } finally {
+      vi.unstubAllGlobals()
+      stop()
+    }
+  })
+
+  it('shows and applies SpeciesNet candidates only for the selected detection', () => {
+    const projectId = 'selected-detection-candidates'
+    const firstCandidate: SpeciesPrediction = {
+      label: 'snow leopard',
+      confidence: 0.9,
+      scientificName: 'Panthera uncia',
+      taxonRank: 'species',
+      source: 'classifier_candidate',
+    }
+    const secondCandidate: SpeciesPrediction = {
+      label: 'wild boar',
+      confidence: 0.91,
+      scientificName: 'Sus scrofa',
+      taxonRank: 'species',
+      source: 'classifier_candidate',
+    }
+    const first: Detection = {
+      id: 'candidate-target-1',
+      bbox: [0.05, 0.1, 0.4, 0.8],
+      category: 'animal',
+      speciesNetConfidence: 0.94,
+      speciesPrediction: firstCandidate,
+      speciesCandidates: [firstCandidate],
+    }
+    const second: Detection = {
+      id: 'candidate-target-2',
+      bbox: [0.55, 0.15, 0.95, 0.85],
+      category: 'animal',
+      speciesNetConfidence: 0.91,
+      speciesPrediction: secondCandidate,
+      speciesCandidates: [secondCandidate],
+    }
+    const record = makeRecord('candidate-image', projectId, {
+      detections: [first, second],
+      status: 'detected',
+    })
+    const { workspace, errors, stop } = createWorkspace([record], projectId)
+
+    try {
+      expect(workspace.speciesPredictions.value).toEqual([first])
+      expect(workspace.speciesCandidatePredictions.value.map((item) => item.candidate)).toEqual([firstCandidate])
+
+      workspace.selectDetection(1)
+      expect(workspace.speciesPredictions.value).toEqual([second])
+      expect(workspace.speciesCandidatePredictions.value.map((item) => item.candidate)).toEqual([secondCandidate])
+      workspace.applySpeciesSuggestion(second, secondCandidate)
+      expect(workspace.selectedDetectionIndex.value).toBe(1)
+      expect(workspace.form.scientificName).toBe('Sus scrofa')
+
+      workspace.applySpeciesSuggestion(first, firstCandidate)
+      expect(workspace.selectedDetectionIndex.value).toBe(1)
+      expect(errors).toContain('请先选中对应检测目标，再填入物种建议。')
     } finally {
       stop()
     }

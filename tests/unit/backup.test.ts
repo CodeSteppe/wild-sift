@@ -110,4 +110,54 @@ describe('project backup schema', () => {
 
     expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
   })
+
+  it('round-trips annotations attached to individual detections', () => {
+    const detectionAnnotation = {
+      verified: true,
+      category: 'animal' as const,
+      taxonName: '雪豹',
+      englishName: 'snow leopard',
+      scientificName: 'Panthera uncia',
+      count: 1,
+      annotatedBy: 'Reviewer',
+      annotatedAt: '2025-07-12T08:00:00Z',
+    }
+    const annotatedImage: ImageRecord = {
+      ...image,
+      annotation: null,
+      detections: [{
+        ...image.detections[0]!,
+        id: 'detection-1',
+        annotation: detectionAnnotation,
+      }],
+    }
+    const backup = createProjectBackup(project, [annotatedImage])
+    const expectedImage = { ...annotatedImage }
+    delete expectedImage.localFilePath
+
+    expect(parseProjectBackup(JSON.stringify(backup))).toEqual({
+      project,
+      images: [expectedImage],
+    })
+  })
+
+  it('rejects false-trigger categories on individual detections', () => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      images: [{
+        ...image,
+        detections: [{
+          ...image.detections[0],
+          annotation: {
+            verified: true,
+            category: 'false-trigger',
+            annotatedBy: 'Reviewer',
+            annotatedAt: '2025-07-12T08:00:00Z',
+          },
+        }],
+      }],
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+  })
 })

@@ -25,6 +25,17 @@ def read_tsv(archive: zipfile.ZipFile, location: str) -> list[list[str]]:
         return list(csv.reader(stream.read().decode("utf-8").splitlines(), delimiter="\t"))
 
 
+def validate_camtrap(path: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="wild-sift-camtrap-") as directory:
+        with zipfile.ZipFile(path) as archive:
+            archive.extractall(directory)
+        descriptor = Path(directory) / "datapackage.json"
+        report = validate(descriptor)
+        if not report.valid:
+            raise ValueError(f"{path.name} failed Frictionless validation:\n{report}")
+    print(f"Camtrap DP: {path.name} passed Frictionless validation")
+
+
 def validate_dwca(path: Path) -> None:
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
@@ -70,37 +81,38 @@ def validate_dwca(path: Path) -> None:
             if any(row[reference_index] not in core_ids for row in rows[1:]):
                 raise ValueError("DwC-A extension contains an unknown core ID.")
 
-    print("DwC-A: archive structure and core references passed")
+    print(f"DwC-A: {path.name} archive structure and core references passed")
 
 
-def main(export_root: Path) -> None:
-    camtrap_path = newest_artifact(export_root, "camtrap-dp.zip")
-    with tempfile.TemporaryDirectory(prefix="wild-sift-camtrap-") as directory:
-        with zipfile.ZipFile(camtrap_path) as archive:
-            archive.extractall(directory)
-        descriptor = Path(directory) / "datapackage.json"
-        report = validate(descriptor)
-        if not report.valid:
-            raise ValueError(f"Camtrap DP failed Frictionless validation:\n{report}")
-    print("Camtrap DP: Frictionless profile and resource validation passed")
-
-    validate_dwca(newest_artifact(export_root, "dwca.zip"))
-
-    workbook_path = newest_artifact(export_root, "workbook.xlsx")
-    workbook = load_workbook(workbook_path, read_only=True, data_only=False)
+def validate_workbook(path: Path, expected_species: set[str]) -> None:
+    workbook = load_workbook(path, read_only=True, data_only=False)
     try:
         if "调查台账" not in workbook.sheetnames:
-            raise ValueError("Excel export is missing the 调查台账 worksheet.")
+            raise ValueError(f"{path.name} is missing the 调查台账 worksheet.")
         rows = workbook["调查台账"].iter_rows(values_only=True)
         headers = next(rows, None)
         data = list(rows)
         if headers is None or "物种中文名" not in headers or "学名" not in headers:
-            raise ValueError("Excel worksheet is missing required survey columns.")
-        if not data or "Bobcat" not in data[0]:
-            raise ValueError("Excel worksheet is missing the reviewed annotation.")
+            raise ValueError(f"{path.name} is missing required survey columns.")
+        scientific_name_index = headers.index("学名")
+        species = {row[scientific_name_index] for row in data if row[scientific_name_index]}
+        if not expected_species.issubset(species):
+            raise ValueError(f"{path.name} is missing reviewed species: {expected_species - species}")
     finally:
         workbook.close()
-    print("XLSX: OpenPyXL opened the workbook and verified the review row")
+    print(f"XLSX: {path.name} opened and reviewed rows passed")
+
+
+def main(export_root: Path) -> None:
+    validate_camtrap(newest_artifact(export_root, "camtrap-dp.zip"))
+    validate_camtrap(newest_artifact(export_root, "multi-camtrap-dp.zip"))
+    validate_dwca(newest_artifact(export_root, "dwca.zip"))
+    validate_dwca(newest_artifact(export_root, "multi-dwca.zip"))
+    validate_workbook(newest_artifact(export_root, "workbook.xlsx"), {'Lynx rufus'})
+    validate_workbook(
+        newest_artifact(export_root, "multi-workbook.xlsx"),
+        {'Panthera uncia', 'Sus scrofa'},
+    )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { createProjectBackup } from './backup'
+import { getImageObservations, isImageReviewed, type ObservationAnnotation } from './observationState'
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset } from './parsing'
 import type { ImageRecord, Project } from './types'
 
@@ -20,33 +21,44 @@ function annotationRemarks(notes: string | undefined, englishName: string | unde
   ].filter((value): value is string => Boolean(value)).join('; ')
 }
 
+function isFalseTrigger(annotation: ObservationAnnotation): boolean {
+  return 'isFalseTrigger' in annotation && annotation.isFalseTrigger
+}
+
 function getVerifiedRows(project: Project, images: ImageRecord[]) {
-  return images.filter((image) => image.annotation?.verified).map((image) => {
+  return images.filter(isImageReviewed).map((image) => {
     const site = project.sites.find((item) => item.siteId === image.siteId)
-    const annotation = image.annotation!
-    return { image, site, annotation }
+    return { image, site, observations: getImageObservations(image) }
   })
 }
 
 export async function exportWorkbook(project: Project, images: ImageRecord[]): Promise<void> {
-  const rows: Record<string, unknown>[] = getVerifiedRows(project, images).map(({ image, site, annotation }) => ({
-    相机编号: image.cameraId || '',
-    位点: site?.siteName || image.siteId || '',
-    经度: site?.lon ?? '',
-    纬度: site?.lat ?? '',
-    拍摄时间: image.captureTime || '',
-    物种中文名: annotation.taxonName || '',
-    物种英文名: annotation.englishName || '',
-    学名: annotation.scientificName || '',
-    数量: annotation.count ?? '',
-    判定类型: annotation.isFalseTrigger ? '假触发' : annotation.category,
-    标注人: annotation.annotatedBy,
-    备注: annotation.notes || '',
-    文件名: image.fileName,
-  }))
+  const rows: Record<string, unknown>[] = getVerifiedRows(project, images).flatMap(({ image, site, observations }) =>
+    observations.map(({ annotation, detection, detectionIndex }) => ({
+      相机编号: image.cameraId || '',
+      位点: site?.siteName || image.siteId || '',
+      经度: site?.lon ?? '',
+      纬度: site?.lat ?? '',
+      拍摄时间: image.captureTime || '',
+      物种中文名: annotation.category === 'animal' ? annotation.taxonName || '' : '',
+      物种英文名: annotation.category === 'animal' ? annotation.englishName || '' : '',
+      学名: annotation.category === 'animal' ? annotation.scientificName || '' : '',
+      数量: annotation.count ?? '',
+      判定类型: isFalseTrigger(annotation) ? '假触发' : annotation.category,
+      检测框序号: detectionIndex === undefined ? '' : detectionIndex + 1,
+      检测框X: detection?.bbox[0] ?? '',
+      检测框Y: detection?.bbox[1] ?? '',
+      检测框宽: detection ? detection.bbox[2] - detection.bbox[0] : '',
+      检测框高: detection ? detection.bbox[3] - detection.bbox[1] : '',
+      标注人: annotation.annotatedBy,
+      备注: annotation.notes || '',
+      文件名: image.fileName,
+    })),
+  )
   const columns = Object.keys(rows[0] ?? {
     相机编号: '', 位点: '', 经度: '', 纬度: '', 拍摄时间: '', 物种中文名: '', 物种英文名: '',
-    学名: '', 数量: '', 判定类型: '', 标注人: '', 备注: '', 文件名: '',
+    学名: '', 数量: '', 判定类型: '', 检测框序号: '', 检测框X: '', 检测框Y: '', 检测框宽: '',
+    检测框高: '', 标注人: '', 备注: '', 文件名: '',
   })
   const sheetRows = [columns, ...rows.map((row) => columns.map((column) => row[column]))]
   const cells = sheetRows.map((row, rowIndex) => {
@@ -110,48 +122,72 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
     deploymentTags: '',
     deploymentComments: '',
   }))
-  const detections = rows.flatMap(({ image, annotation }) => {
-    if (annotation.isFalseTrigger) return []
-    const found = image.detections
-    return (found.length ? found : [undefined]).map((detection, index) => ({
-      observationID: `${image.id}-${index + 1}`,
-      deploymentID: image.siteId || '',
-      mediaID: image.id,
-      eventID: image.id,
-      eventStart: camtrapTimestamp(image.captureTime, project.timezoneOffset),
-      eventEnd: camtrapTimestamp(image.captureTime, project.timezoneOffset),
-      observationLevel: 'media',
-      observationType: annotation.category === 'person' ? 'human' : annotation.category === 'vehicle' ? 'vehicle' : 'animal',
-      cameraSetupType: '',
-      scientificName: annotation.scientificName || '',
-      count: annotation.count ?? 1,
-      lifeStage: '',
-      sex: '',
-      behavior: '',
-      individualID: annotation.individualId || '',
-      individualPositionRadius: '',
-      individualPositionAngle: '',
-      individualSpeed: '',
-      bboxX: detection?.bbox[0] ?? '',
-      bboxY: detection?.bbox[1] ?? '',
-      bboxWidth: detection ? detection.bbox[2] - detection.bbox[0] : '',
-      bboxHeight: detection ? detection.bbox[3] - detection.bbox[1] : '',
-      classificationMethod: 'human',
-      classifiedBy: annotation.annotatedBy,
-      classificationTimestamp: camtrapTimestamp(annotation.annotatedAt),
-      classificationProbability: annotation.category === 'animal'
-        ? detection?.speciesNetConfidence ?? detection?.speciesPrediction?.confidence ?? ''
-        : detection?.detectorConfidence ?? detection?.confidence ?? '',
-      observationTags: '',
-      observationComments: annotationRemarks(annotation.notes, annotation.englishName),
-    }))
+  const detections = rows.flatMap(({ image, observations }) => {
+    const hasDetectionAnnotations = image.detections.some((detection) => detection.annotation?.verified)
+    const camtrapObservations = image.annotation?.verified
+      && !image.annotation.isFalseTrigger
+      && image.detections.length
+      && !hasDetectionAnnotations
+      ? image.detections.map((detection, detectionIndex) => ({
+          annotation: image.annotation!,
+          detection,
+          detectionIndex,
+        }))
+      : observations
+    return camtrapObservations.flatMap((observation) => {
+      const { annotation, detection, detectionIndex } = observation
+      if (isFalseTrigger(annotation)) return []
+      const detectionKey = detection?.id || String((detectionIndex ?? 0) + 1)
+      const observationType = annotation.category === 'person'
+        ? 'human'
+        : annotation.category === 'vehicle'
+          ? 'vehicle'
+          : 'animal'
+      return [{
+        observationID: detection
+          ? `${image.id}-${detectionKey}`
+          : `${image.id}-image`,
+        deploymentID: image.siteId || '',
+        mediaID: image.id,
+        eventID: image.id,
+        eventStart: camtrapTimestamp(image.captureTime, project.timezoneOffset),
+        eventEnd: camtrapTimestamp(image.captureTime, project.timezoneOffset),
+        observationLevel: 'media',
+        observationType,
+        cameraSetupType: '',
+        scientificName: observationType === 'animal' ? annotation.scientificName || '' : '',
+        count: annotation.count ?? 1,
+        lifeStage: '',
+        sex: '',
+        behavior: '',
+        individualID: annotation.individualId || '',
+        individualPositionRadius: '',
+        individualPositionAngle: '',
+        individualSpeed: '',
+        bboxX: detection?.bbox[0] ?? '',
+        bboxY: detection?.bbox[1] ?? '',
+        bboxWidth: detection ? detection.bbox[2] - detection.bbox[0] : '',
+        bboxHeight: detection ? detection.bbox[3] - detection.bbox[1] : '',
+        classificationMethod: 'human',
+        classifiedBy: annotation.annotatedBy,
+        classificationTimestamp: camtrapTimestamp(annotation.annotatedAt),
+        classificationProbability: observationType === 'animal'
+          ? detection?.speciesNetConfidence ?? detection?.speciesPrediction?.confidence ?? ''
+          : detection?.detectorConfidence ?? detection?.confidence ?? '',
+        observationTags: '',
+        observationComments: annotationRemarks(
+          annotation.notes,
+          observationType === 'animal' ? annotation.englishName : undefined,
+        ),
+      }]
+    })
   })
   const deploymentColumns = ['deploymentID', 'locationID', 'locationName', 'latitude', 'longitude', 'coordinateUncertainty', 'deploymentStart', 'deploymentEnd', 'setupBy', 'cameraID', 'cameraModel', 'cameraDelay', 'cameraHeight', 'cameraDepth', 'cameraTilt', 'cameraHeading', 'detectionDistance', 'timestampIssues', 'baitUse', 'featureType', 'habitat', 'deploymentGroups', 'deploymentTags', 'deploymentComments']
   const mediaColumns = ['mediaID', 'deploymentID', 'captureMethod', 'timestamp', 'filePath', 'filePublic', 'fileName', 'fileMediatype', 'exifData', 'favorite', 'mediaComments']
   const detectionColumns = ['observationID', 'deploymentID', 'mediaID', 'eventID', 'eventStart', 'eventEnd', 'observationLevel', 'observationType', 'cameraSetupType', 'scientificName', 'count', 'lifeStage', 'sex', 'behavior', 'individualID', 'individualPositionRadius', 'individualPositionAngle', 'individualSpeed', 'bboxX', 'bboxY', 'bboxWidth', 'bboxHeight', 'classificationMethod', 'classifiedBy', 'classificationTimestamp', 'classificationProbability', 'observationTags', 'observationComments']
-  const taxonomicNames = [...new Set(rows
-    .filter(({ annotation }) => !annotation.isFalseTrigger && annotation.category === 'animal')
-    .map(({ annotation }) => annotation.scientificName)
+  const taxonomicNames = [...new Set(detections
+    .filter((detection) => detection.observationType === 'animal')
+    .map((detection) => detection.scientificName)
     .filter((name): name is string => Boolean(name)))]
   const spatial = {
     type: 'FeatureCollection',
@@ -177,7 +213,7 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
       description: project.notes,
       samplingDesign: project.samplingDesign || 'opportunistic',
       captureMethod: ['activityDetection'],
-      individualAnimals: rows.some(({ annotation }) => Boolean(annotation.individualId)),
+      individualAnimals: detections.some((detection) => Boolean(detection.individualID)),
       observationLevel: ['media'],
     },
     spatial,
@@ -194,32 +230,50 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
     version: '1.0',
     keywords: ['camera trap', 'biodiversity'],
   }, null, 2))
-  zip.file('README-export.txt', exportReadme(project, 'Camtrap DP 1.0.2', rows.length))
+  zip.file('README-export.txt', exportReadme(project, 'Camtrap DP 1.0.2', detections.length))
   const blob = await zip.generateAsync({ type: 'blob' })
   download(blob, `${safeName(project.name)}-camtrap-dp.zip`)
 }
 
 export async function exportDwca(project: Project, images: ImageRecord[]): Promise<void> {
   const rows = getVerifiedRows(project, images)
-  const occurrences = rows.filter(({ annotation }) => !annotation.isFalseTrigger && annotation.category === 'animal').map(({ image, site, annotation }) => ({
-    occurrenceID: `urn:uuid:${image.id}`,
-    basisOfRecord: 'HumanObservation',
-    scientificName: annotation.scientificName || '',
-    vernacularName: annotation.taxonName || '',
-    eventDate: camtrapTimestamp(image.captureTime, project.timezoneOffset),
-    decimalLatitude: site?.lat ?? '',
-    decimalLongitude: site?.lon ?? '',
-    geodeticDatum: 'WGS84',
-    identifiedBy: annotation.annotatedBy,
-    identificationDate: annotation.annotatedAt,
-    identificationRemarks: annotationRemarks(annotation.notes, annotation.englishName),
-    occurrenceRemarks: `cameraId=${image.cameraId || ''}; siteId=${image.siteId || ''}`,
-    individualCount: annotation.count ?? 1,
-    occurrenceStatus: 'present',
-    license: '',
+  const occurrenceEntries = rows.flatMap(({ image, site, observations }) => observations.flatMap((observation) => {
+    const { annotation, detection, detectionIndex } = observation
+    if (isFalseTrigger(annotation) || annotation.category !== 'animal') return []
+    const occurrenceID = detection
+      ? `urn:wild-sift:occurrence:${image.id}:${detection.id || (detectionIndex ?? 0) + 1}`
+      : `urn:uuid:${image.id}`
+    const bboxRemarks = detection
+      ? `bboxX=${detection.bbox[0]}; bboxY=${detection.bbox[1]}; bboxWidth=${detection.bbox[2] - detection.bbox[0]}; bboxHeight=${detection.bbox[3] - detection.bbox[1]}`
+      : undefined
+    return [{
+      image,
+      occurrence: {
+        occurrenceID,
+        basisOfRecord: 'HumanObservation',
+        scientificName: annotation.scientificName || '',
+        vernacularName: annotation.taxonName || '',
+        eventDate: camtrapTimestamp(image.captureTime, project.timezoneOffset),
+        decimalLatitude: site?.lat ?? '',
+        decimalLongitude: site?.lon ?? '',
+        geodeticDatum: 'WGS84',
+        identifiedBy: annotation.annotatedBy,
+        identificationDate: annotation.annotatedAt,
+        identificationRemarks: annotationRemarks(annotation.notes, annotation.englishName),
+        occurrenceRemarks: [
+          `cameraId=${image.cameraId || ''}`,
+          `siteId=${image.siteId || ''}`,
+          ...(detection ? [`detectionID=${detection.id || (detectionIndex ?? 0) + 1}`, bboxRemarks] : []),
+        ].join('; '),
+        individualCount: annotation.count ?? 1,
+        occurrenceStatus: 'present',
+        license: '',
+      },
+    }]
   }))
-  const media = rows.filter(({ annotation }) => !annotation.isFalseTrigger && annotation.category === 'animal').map(({ image }) => ({
-    coreid: `urn:uuid:${image.id}`,
+  const occurrences = occurrenceEntries.map(({ occurrence }) => occurrence)
+  const media = occurrenceEntries.map(({ image, occurrence }) => ({
+    coreid: occurrence.occurrenceID,
     identifier: image.filePath.replaceAll('\\', '/').replace(/^\/+/, ''),
     type: 'StillImage',
     title: image.fileName,

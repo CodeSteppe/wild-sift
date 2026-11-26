@@ -9,9 +9,24 @@ export interface SpeciesPrediction {
   source: string
 }
 
+export interface DetectionAnnotation {
+  verified: boolean
+  category: DetectionCategory
+  taxonName?: string
+  englishName?: string
+  scientificName?: string
+  count?: number
+  individualId?: string
+  notes?: string
+  annotatedBy: string
+  annotatedAt: string
+}
+
 export interface Detection {
+  id?: string
   bbox: [number, number, number, number]
   category: DetectionCategory
+  annotation?: DetectionAnnotation
   speciesNetConfidence?: number | null
   detectorConfidence?: number | null
   confidence?: number
