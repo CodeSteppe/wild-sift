@@ -98,4 +98,16 @@ describe('project backup schema', () => {
 
     expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
   })
+
+  it.each([0, -1, 1.5])('rejects invalid annotation counts in backups (%s)', (count) => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      images: [{
+        ...image,
+        annotation: { ...image.annotation!, count },
+      }],
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+  })
 })

@@ -1,0 +1,5138 @@
+{
+  "dataset": "Tropicals Datasets: Species Checklist",
+  "release": "2026-10-02",
+  "version": "v2.0.0",
+  "doi": "10.5281/zenodo.20377811",
+  "license": "CC BY 4.0",
+  "attribution": "Tropicals Editors (2026). Tropicals Datasets: Species Checklist, 2026 Edition (v2.0.0). Zenodo. https://doi.org/10.5281/zenodo.20377811. CC BY 4.0.",
+  "sourceUrl": "https://cdn.tropicals.cn/datasets/2026-10-02/species.csv.gz",
+  "sourceSha256": "11b98b71220e899618aafeee0c1a6d1a664d49bdd2dec6ade55dd0fd1e746332",
+  "selection": "Animalia accepted species with authoritative Chinese-name provenance, intersected with the SpeciesNet 4.0.3a taxonomy release dated 2026-06-09. Rule-based, provisional, unassessed, and machine-transliterated names are excluded.",
+  "names": [
+    {
+      "scientificName": "Aburria aburri",
+      "nameZh": "肉垂冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Acanthiza reguloides",
+      "nameZh": "棕尾刺嘴莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Acanthorhynchus superciliosus",
+      "nameZh": "西尖嘴吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Acanthorhynchus tenuirostris",
+      "nameZh": "东尖嘴吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Accipiter madagascariensis",
+      "nameZh": "马岛雀鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Accipiter nisus",
+      "nameZh": "雀鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aceros nipalensis",
+      "nameZh": "棕颈犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Acridotheres tristis",
+      "nameZh": "家八哥",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Acryllium vulturinum",
+      "nameZh": "鹫珠鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Actitis macularius",
+      "nameZh": "斑腹矶鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Adelomyia melanogenys",
+      "nameZh": "鳞斑蜂鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Aechmophorus occidentalis",
+      "nameZh": "北美䴙䴘",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aegotheles cristatus",
+      "nameZh": "澳洲裸鼻夜鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aegypius monachus",
+      "nameZh": "秃鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Agamia agami",
+      "nameZh": "栗腹鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Agelaius phoeniceus",
+      "nameZh": "红翅黑鹂",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Agelastes niger",
+      "nameZh": "黑珠鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ailuroedus crassirostris",
+      "nameZh": "绿园丁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aimophila ruficeps",
+      "nameZh": "棕顶猛雀鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aix sponsa",
+      "nameZh": "林鸳鸯",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Alectoris graeca",
+      "nameZh": "欧石鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Alectoris rufa",
+      "nameZh": "红脚石鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Alectrurus tricolor",
+      "nameZh": "鸡尾霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Alectura lathami",
+      "nameZh": "大塚雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Alethe castanea",
+      "nameZh": "红冠火冠鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Alisterus scapularis",
+      "nameZh": "澳洲王鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Alligator mississippiensis",
+      "nameZh": "密河短吻鳄",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Alophoixus bres",
+      "nameZh": "褐颊冠鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Alophoixus frater",
+      "nameZh": "巴拉望冠鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Alopochelidon fucata",
+      "nameZh": "棕头燕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Alopochen aegyptiaca",
+      "nameZh": "埃及雁",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Amazona oratrix",
+      "nameZh": "双黄头亚马逊鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Amblycercus holosericeus",
+      "nameZh": "黄嘴酋长鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ammodramus savannarum",
+      "nameZh": "黄胸草鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ammoperdix heyi",
+      "nameZh": "沙鹑",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Amphispiza bilineata",
+      "nameZh": "黑喉漠鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anas acuta",
+      "nameZh": "针尾鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anas castanea",
+      "nameZh": "栗胸鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anas fulvigula",
+      "nameZh": "北美斑鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anas platyrhynchos",
+      "nameZh": "绿头鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anas rubripes",
+      "nameZh": "北美黑鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anas superciliosa",
+      "nameZh": "太平洋黑鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anhima cornuta",
+      "nameZh": "角叫鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anhinga anhinga",
+      "nameZh": "美洲蛇鹈",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anous stolidus",
+      "nameZh": "白顶玄燕鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anser albifrons",
+      "nameZh": "白额雁",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anser brachyrhynchus",
+      "nameZh": "粉脚雁",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anthochaera carunculata",
+      "nameZh": "红垂蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anthochaera chrysoptera",
+      "nameZh": "灰颊垂蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anthus gustavi",
+      "nameZh": "北鹨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anthus novaeseelandiae",
+      "nameZh": "新西兰鹨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Anthus rubescens",
+      "nameZh": "美洲鹨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Antigone canadensis",
+      "nameZh": "沙丘鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aphelocoma californica",
+      "nameZh": "佛罗里达灌丛鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Aphelocoma wollweberi",
+      "nameZh": "墨西哥丛鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Aphelocoma woodhouseii",
+      "nameZh": "伍德氏灌丛鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Aptenodytes forsteri",
+      "nameZh": "帝企鹅",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aquila africana",
+      "nameZh": "非洲鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aquila audax",
+      "nameZh": "楔尾雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aquila chrysaetos",
+      "nameZh": "金雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aquila heliaca",
+      "nameZh": "白肩雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aquila nipalensis",
+      "nameZh": "草原雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aquila rapax",
+      "nameZh": "茶色雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Arachnothera dilutior",
+      "nameZh": "淡色捕蛛鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Aramides cajaneus",
+      "nameZh": "灰颈林秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aramides calopterus",
+      "nameZh": "红翅林秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aramus guarauna",
+      "nameZh": "秧鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Arborophila brunneopectus",
+      "nameZh": "斑背山鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Arborophila hyperythra",
+      "nameZh": "赤胸山鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Arborophila rubrirostris",
+      "nameZh": "红嘴山鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Arborophila rufipectus",
+      "nameZh": "四川山鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Arborophila rufogularis",
+      "nameZh": "红喉山鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ardea alba",
+      "nameZh": "大白鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardea cinerea",
+      "nameZh": "苍鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardea cocoi",
+      "nameZh": "黑冠白颈鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardea herodias",
+      "nameZh": "大蓝鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardea melanocephala",
+      "nameZh": "黑头鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardenna creatopus",
+      "nameZh": "粉脚鹱",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardenna tenuirostris",
+      "nameZh": "短尾鹱",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardeola grayii",
+      "nameZh": "印度池鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardeotis australis",
+      "nameZh": "澳洲鹭鸨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ardeotis kori",
+      "nameZh": "灰颈鹭鸨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Argusianus argus",
+      "nameZh": "大眼斑雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Argya squamiceps",
+      "nameZh": "阿拉伯鸫鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Arremon brunneinucha",
+      "nameZh": "栗顶薮雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Arremon flavirostris",
+      "nameZh": "黄嘴金肩雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Arremon taciturnus",
+      "nameZh": "白眉金肩雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Arremonops rufivirgatus",
+      "nameZh": "褐纹头雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Artamus cinereus",
+      "nameZh": "黑脸燕鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Artamus cyanopterus",
+      "nameZh": "暗燕鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Artamus personatus",
+      "nameZh": "黑眼燕鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Asio clamator",
+      "nameZh": "纹鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Asio flammeus",
+      "nameZh": "短耳鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Asio madagascariensis",
+      "nameZh": "马岛长耳鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Asio otus",
+      "nameZh": "长耳鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Atelerix albiventris",
+      "nameZh": "非洲迷你刺猬",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Atelornis crossleyi",
+      "nameZh": "栗头地三宝鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Atelornis pittoides",
+      "nameZh": "地三宝鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Athene cunicularia",
+      "nameZh": "穴小鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Athene noctua",
+      "nameZh": "纵纹腹小鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Atlapetes latinuchus",
+      "nameZh": "黄胸薮雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Atlapetes pallidinucha",
+      "nameZh": "黄枕薮雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Aythya collaris",
+      "nameZh": "环颈潜鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Baeolophus bicolor",
+      "nameZh": "美洲凤头山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Baeolophus inornatus",
+      "nameZh": "纯色冠山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Balearica regulorum",
+      "nameZh": "灰冕鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bambusicola fytchii",
+      "nameZh": "棕胸竹鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Bambusicola thoracicus",
+      "nameZh": "灰胸竹鸡",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Barnardius zonarius",
+      "nameZh": "环颈鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Bartramia longicauda",
+      "nameZh": "高原鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Baryphthengus martii",
+      "nameZh": "棕翠鴗",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bleda notatus",
+      "nameZh": "黄眼先须鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bleda syndactylus",
+      "nameZh": "须鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bombycilla cedrorum",
+      "nameZh": "雪松太平鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bonasa umbellus",
+      "nameZh": "披肩榛鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Bostrychia hagedash",
+      "nameZh": "噪鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bostrychia olivacea",
+      "nameZh": "绿背鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Botaurus lentiginosus",
+      "nameZh": "美洲麻鳽",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Botaurus pinnatus",
+      "nameZh": "大嘴麻鳽",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Botaurus poiciloptilus",
+      "nameZh": "褐麻鳽",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Branta canadensis",
+      "nameZh": "加拿大黑雁",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bubo bubo",
+      "nameZh": "雕鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bubo virginianus",
+      "nameZh": "美洲雕鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bucephala albeola",
+      "nameZh": "白枕鹊鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bucorvus leadbeateri",
+      "nameZh": "红脸地犀鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Burhinus capensis",
+      "nameZh": "斑石鸻",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Burhinus grallarius",
+      "nameZh": "长尾石鸻",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Burhinus oedicnemus",
+      "nameZh": "石鸻",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Busarellus nigricollis",
+      "nameZh": "黑领鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Butastur indicus",
+      "nameZh": "灰脸鵟鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo brachypterus",
+      "nameZh": "马岛鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo buteo",
+      "nameZh": "欧亚鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo jamaicensis",
+      "nameZh": "红尾鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo lagopus",
+      "nameZh": "毛脚鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo lineatus",
+      "nameZh": "赤肩鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo nitidus",
+      "nameZh": "灰纹鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo platypterus",
+      "nameZh": "巨翅鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo regalis",
+      "nameZh": "锈色鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo ridgwayi",
+      "nameZh": "里氏鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo rufinus",
+      "nameZh": "棕尾鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteo swainsoni",
+      "nameZh": "斯氏鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteogallus anthracinus",
+      "nameZh": "黑鸡鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteogallus meridionalis",
+      "nameZh": "草原鸡鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteogallus schistaceus",
+      "nameZh": "青灰南美鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteogallus solitarius",
+      "nameZh": "孤冕雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Buteogallus urubitinga",
+      "nameZh": "大黑鸡鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Butorides striata",
+      "nameZh": "北美绿鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Butorides virescens",
+      "nameZh": "南美绿鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Bycanistes brevis",
+      "nameZh": "银颊噪犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Bycanistes bucinator",
+      "nameZh": "噪犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Bycanistes fistulator",
+      "nameZh": "笛声噪犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Bycanistes subcylindricus",
+      "nameZh": "黑白噪犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cacatua alba",
+      "nameZh": "白凤头鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cacatua galerita",
+      "nameZh": "葵花凤头鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cacatua sanguinea",
+      "nameZh": "小凤头鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cacatua sulphurea",
+      "nameZh": "小葵花凤头鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cacicus cela",
+      "nameZh": "黄腰酋长鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cacicus solitarius",
+      "nameZh": "黑酋长鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cacomantis flabelliformis",
+      "nameZh": "扇尾杜鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cairina moschata",
+      "nameZh": "疣鼻栖鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Calamospiza melanocorys",
+      "nameZh": "白斑黑鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Calcarius ornatus",
+      "nameZh": "栗领铁爪鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Caligavis chrysops",
+      "nameZh": "黄脸吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Callipepla californica",
+      "nameZh": "珠颈斑鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Callipepla gambelii",
+      "nameZh": "黑腹翎鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Caloenas nicobarica",
+      "nameZh": "尼柯巴鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Caloperdix oculeus",
+      "nameZh": "锈红林鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Calypte anna",
+      "nameZh": "安氏蜂鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Campephilus haematogaster",
+      "nameZh": "朱腹啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Campephilus pollens",
+      "nameZh": "红冠颈纹啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Campephilus rubricollis",
+      "nameZh": "红颈啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Campylorhamphus trochilirostris",
+      "nameZh": "红嘴镰嘴䴕雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Canirallus oculeus",
+      "nameZh": "灰喉秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cantorchilus leucotis",
+      "nameZh": "黄胸苇鹪鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Caracara plancus",
+      "nameZh": "凤头巨隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cardellina pusilla",
+      "nameZh": "黑头威森莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cardinalis cardinalis",
+      "nameZh": "主红雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Carduelis carduelis",
+      "nameZh": "红额金翅雀",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Cariama cristata",
+      "nameZh": "红腿叫鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Carpococcyx renauldi",
+      "nameZh": "瑞氏红嘴地鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cathartes aura",
+      "nameZh": "红头美洲鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cathartes burrovianus",
+      "nameZh": "小黄头美洲鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cathartes melambrotus",
+      "nameZh": "大黄头美洲鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Catharus dryas",
+      "nameZh": "点斑夜鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Celeus elegans",
+      "nameZh": "南美栗啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Celeus lugubris",
+      "nameZh": "白冠啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Centrocercus urophasianus",
+      "nameZh": "大艾草榛鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Centropus phasianinus",
+      "nameZh": "雉鸦鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Centropus sinensis",
+      "nameZh": "褐翅鸦鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ceratogymna atrata",
+      "nameZh": "黑盔噪犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cercomacroides tyrannina",
+      "nameZh": "暗蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Certhia brachydactyla",
+      "nameZh": "短趾旋木雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chalcites basalis",
+      "nameZh": "霍氏金鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chalcophaps indica",
+      "nameZh": "绿翅金鸠",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Chalcophaps longirostris",
+      "nameZh": "太平洋金鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Chamaepetes goudotii",
+      "nameZh": "褐镰翅冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chamaeza campanisona",
+      "nameZh": "短尾蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chamaeza nobilis",
+      "nameZh": "纵纹蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Charadrius vociferus",
+      "nameZh": "双领鸻",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chauna torquata",
+      "nameZh": "冠叫鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chenonetta jubata",
+      "nameZh": "鬃林鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chlamydera guttata",
+      "nameZh": "西大亭鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chlamydera nuchalis",
+      "nameZh": "大亭鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chondestes grammacus",
+      "nameZh": "云雀鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chondrohierax uncinatus",
+      "nameZh": "钩嘴鸢",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chordeiles acutipennis",
+      "nameZh": "小灰眉夜鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chordeiles minor",
+      "nameZh": "美洲夜鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chrysocolaptes erythrocephalus",
+      "nameZh": "红头金背啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Chrysolophus amherstiae",
+      "nameZh": "白腹锦鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Chrysolophus pictus",
+      "nameZh": "红腹锦鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ciconia ciconia",
+      "nameZh": "白鹳",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ciconia maguari",
+      "nameZh": "黑尾鹳",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ciconia nigra",
+      "nameZh": "黑鹳",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cinclidium frontale",
+      "nameZh": "蓝额地鸲",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Cinclodes atacamensis",
+      "nameZh": "白翅抖尾地雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cinclodes fuscus",
+      "nameZh": "斑翅抖尾地雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cinclosoma ajax",
+      "nameZh": "彩鹑鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cinclosoma punctatum",
+      "nameZh": "斑鹑鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cinnyris osea",
+      "nameZh": "北非橙簇花蜜鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cinnyris regius",
+      "nameZh": "帝王花蜜鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Circaetus pectoralis",
+      "nameZh": "黑胸短趾雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Circus cyaneus",
+      "nameZh": "白尾鹞",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Circus hudsonius",
+      "nameZh": "北鹞",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cissa chinensis",
+      "nameZh": "绿鹊",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cissa hypoleuca",
+      "nameZh": "黄胸绿鹊",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Cisticola cherina",
+      "nameZh": "马岛扇尾莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cistothorus palustris",
+      "nameZh": "长嘴沼泽鹪鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Claravis pretiosa",
+      "nameZh": "蓝地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Climacteris erythrops",
+      "nameZh": "红眉短嘴旋木雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Climacteris picumnus",
+      "nameZh": "褐短嘴旋木雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cnemotriccus fuscatus",
+      "nameZh": "暗褐霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cochlearius cochlearius",
+      "nameZh": "船嘴鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Coereba flaveola",
+      "nameZh": "曲嘴森莺",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Colaptes auratus",
+      "nameZh": "北扑翅䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Colaptes campestris",
+      "nameZh": "草原扑翅䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Colaptes punctigula",
+      "nameZh": "斑胸扑翅䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Colibri serrirostris",
+      "nameZh": "白腹紫耳蜂鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Colinus virginianus",
+      "nameZh": "山齿鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Collocalia linchi",
+      "nameZh": "穴金丝燕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Colluricincla harmonica",
+      "nameZh": "灰鵙鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Columba arquatrix",
+      "nameZh": "非洲林鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Columba oenas",
+      "nameZh": "欧鸽",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Columbina minuta",
+      "nameZh": "淡胸地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Columbina passerina",
+      "nameZh": "地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Columbina squammata",
+      "nameZh": "鳞斑地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Conopophaga roberti",
+      "nameZh": "冠食蚊鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Conopophila whitei",
+      "nameZh": "灰蚊蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Contopus sordidulus",
+      "nameZh": "西绿霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Contopus virens",
+      "nameZh": "东绿霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Copsychus albospecularis",
+      "nameZh": "马达加斯加鹊鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Copsychus malabaricus",
+      "nameZh": "白腰鹊鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Copsychus saularis",
+      "nameZh": "鹊鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Coracias caudatus",
+      "nameZh": "紫胸佛法僧",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Coracina novaehollandiae",
+      "nameZh": "黑脸鹃鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Coragyps atratus",
+      "nameZh": "黑头美洲鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Corcorax melanorhamphos",
+      "nameZh": "白翅澳鸦",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cormobates leucophaea",
+      "nameZh": "白喉短嘴旋木雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Corvus albicollis",
+      "nameZh": "非洲渡鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus bennetti",
+      "nameZh": "小嘴鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus brachyrhynchos",
+      "nameZh": "短嘴鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus cornix",
+      "nameZh": "冠小嘴乌鸦",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Corvus coronoides",
+      "nameZh": "澳洲渡鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus cryptoleucus",
+      "nameZh": "白颈渡鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus enca",
+      "nameZh": "稚鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus macrorhynchos",
+      "nameZh": "大嘴乌鸦",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Corvus mellori",
+      "nameZh": "小渡鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus orru",
+      "nameZh": "澳洲鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus ossifragus",
+      "nameZh": "鱼鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corvus palmarum",
+      "nameZh": "棕榈鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Corythaeola cristata",
+      "nameZh": "蓝蕉鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Corythopis torquatus",
+      "nameZh": "环蚁鹨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cossypha niveicapilla",
+      "nameZh": "白冠歌鵖",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Coturnix delegorguei",
+      "nameZh": "丑鹌鹑",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Coua caerulea",
+      "nameZh": "蓝马岛鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Coua reynaudii",
+      "nameZh": "红额马岛鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Coua ruficeps",
+      "nameZh": "红顶马岛鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Coua serriana",
+      "nameZh": "红胸马岛鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cracticus nigrogularis",
+      "nameZh": "黑喉钟鹊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cracticus torquatus",
+      "nameZh": "灰钟鹊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crax alector",
+      "nameZh": "黑凤冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crax fasciolata",
+      "nameZh": "裸脸凤冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crax rubra",
+      "nameZh": "大凤冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crocodylus niloticus",
+      "nameZh": "尼罗鳄",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Crossoptilon auritum",
+      "nameZh": "蓝马鸡",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Crossoptilon crossoptilon",
+      "nameZh": "白马鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Crotophaga ani",
+      "nameZh": "滑嘴犀鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crotophaga major",
+      "nameZh": "大犀鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crotophaga sulcirostris",
+      "nameZh": "沟嘴犀鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus atrocapillus",
+      "nameZh": "黑顶穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus bartletti",
+      "nameZh": "巴氏穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus boucardi",
+      "nameZh": "灰胸穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus cinereus",
+      "nameZh": "灰穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus cinnamomeus",
+      "nameZh": "棕穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus duidae",
+      "nameZh": "灰腿穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus erythropus",
+      "nameZh": "红脚穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus obsoletus",
+      "nameZh": "褐穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus soui",
+      "nameZh": "小穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus strigulosus",
+      "nameZh": "巴西穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus tataupa",
+      "nameZh": "塔陶穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus undulatus",
+      "nameZh": "波斑穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Crypturellus variegatus",
+      "nameZh": "杂色穴䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cuculus clamosus",
+      "nameZh": "黑杜鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cuculus rochii",
+      "nameZh": "马岛杜鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Culicicapa ceylonensis",
+      "nameZh": "方尾鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Curaeus curaeus",
+      "nameZh": "南美黑鹂",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanocitta cristata",
+      "nameZh": "冠蓝鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanocitta stelleri",
+      "nameZh": "暗冠蓝鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanocorax chrysops",
+      "nameZh": "绒冠蓝鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanocorax cristatellus",
+      "nameZh": "卷冠蓝鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanocorax cyanomelas",
+      "nameZh": "淡紫蓝鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanocorax violaceus",
+      "nameZh": "紫罗蓝鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanocorax yncas",
+      "nameZh": "印加绿蓝鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanoderma chrysaeum",
+      "nameZh": "金头穗鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cyanomitra cyanolaema",
+      "nameZh": "蓝喉花蜜鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanopica cooki",
+      "nameZh": "中东灰喜鹊",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyanopica cyanus",
+      "nameZh": "灰喜鹊",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cygnus atratus",
+      "nameZh": "黑天鹅",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cygnus olor",
+      "nameZh": "疣鼻天鹅",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Cyornis banyumas",
+      "nameZh": "山蓝仙鹟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyornis hainanus",
+      "nameZh": "海南蓝仙鹟",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Cyornis lemprieri",
+      "nameZh": "巴拉旺蓝仙鹟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Cyrtonyx montezumae",
+      "nameZh": "彩鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dacelo novaeguineae",
+      "nameZh": "笑翠鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Daptrius ater",
+      "nameZh": "黑巨隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dasyornis brachypterus",
+      "nameZh": "棕刺莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dendragapus fuliginosus",
+      "nameZh": "乌镰翅鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Dendragapus obscurus",
+      "nameZh": "蓝镰翅鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Dendrocincla fuliginosa",
+      "nameZh": "纯褐䴕雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dendrocitta occipitalis",
+      "nameZh": "苏门答腊树鹊",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Dendrocopos major",
+      "nameZh": "大斑啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dendrocygna autumnalis",
+      "nameZh": "黑腹树鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dendropicos griseocephalus",
+      "nameZh": "非洲灰啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dendroplex picus",
+      "nameZh": "直嘴䴕雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dendrortyx barbatus",
+      "nameZh": "须林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dicaeum trigonostigma",
+      "nameZh": "橙腹啄花鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dichrozona cincta",
+      "nameZh": "斑纹蚁鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dicrurus leucophaeus",
+      "nameZh": "灰卷尾",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dicrurus ludwigii",
+      "nameZh": "方尾卷尾",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dromaius novaehollandiae",
+      "nameZh": "鸸鹋",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dromococcyx pavoninus",
+      "nameZh": "小雉鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dryobates nuttallii",
+      "nameZh": "加州啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dryobates pubescens",
+      "nameZh": "绒啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dryocopus javensis",
+      "nameZh": "白腹黑啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dryocopus martius",
+      "nameZh": "黑啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Dryolimnas cuvieri",
+      "nameZh": "白喉秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ducula badia",
+      "nameZh": "山皇鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Dumetella carolinensis",
+      "nameZh": "灰嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Egretta caerulea",
+      "nameZh": "小蓝鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Egretta novaehollandiae",
+      "nameZh": "白脸鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Egretta thula",
+      "nameZh": "雪鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Egretta tricolor",
+      "nameZh": "三色鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Electron platyrhynchum",
+      "nameZh": "阔嘴翠鴗",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Empidonax oberholseri",
+      "nameZh": "暗纹霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Enicurus leschenaulti",
+      "nameZh": "白额燕尾",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Enicurus schistaceus",
+      "nameZh": "灰背燕尾",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Entomyzon cyanotis",
+      "nameZh": "蓝脸吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eolophus roseicapilla",
+      "nameZh": "粉红凤头鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Eopsaltria australis",
+      "nameZh": "东黄鸲鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Epthianura tricolor",
+      "nameZh": "绯红澳䳭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eremophila alpestris",
+      "nameZh": "角百灵",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Erithacus rubecula",
+      "nameZh": "欧亚鸲",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Erythrogenys hypoleucos",
+      "nameZh": "长嘴钩嘴鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Erythrogenys mcclellandi",
+      "nameZh": "印度斑胸钩嘴鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eudocimus albus",
+      "nameZh": "美洲白鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eudyptula minor",
+      "nameZh": "小企鹅",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eupetes macrocerus",
+      "nameZh": "白眉长颈鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Euphagus carolinus",
+      "nameZh": "锈色黑鹂",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Euphagus cyanocephalus",
+      "nameZh": "蓝头黑鹂",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Eupodotis senegalensis",
+      "nameZh": "白腹鸨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eurillas gracilis",
+      "nameZh": "灰绿鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eurillas latirostris",
+      "nameZh": "黄须绿鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eurillas virens",
+      "nameZh": "小绿鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eurocephalus ruppelli",
+      "nameZh": "白腰林鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eurostopodus argus",
+      "nameZh": "斑毛腿夜鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Euryceros prevostii",
+      "nameZh": "盔鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eurypyga helias",
+      "nameZh": "日鳽",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Eutriorchis astur",
+      "nameZh": "马岛蛇雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Falco berigora",
+      "nameZh": "褐隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Falco femoralis",
+      "nameZh": "黄眉隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Falco mexicanus",
+      "nameZh": "草原隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Falco peregrinus",
+      "nameZh": "游隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Falco sparverius",
+      "nameZh": "美洲隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Falco tinnunculus",
+      "nameZh": "红隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Falcunculus frontatus",
+      "nameZh": "东鵙雀鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ficedula platenae",
+      "nameZh": "巴拉旺姬鹟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ficedula tricolor",
+      "nameZh": "灰蓝姬鹟",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Ficedula zanthopygia",
+      "nameZh": "白眉姬鹟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Fluvicola albiventer",
+      "nameZh": "黑背水霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Formicarius analis",
+      "nameZh": "黑脸蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Formicarius colma",
+      "nameZh": "棕顶蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Formicarius rufifrons",
+      "nameZh": "棕额蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Formicarius rufipectus",
+      "nameZh": "棕胸蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Francolinus pintadeanus",
+      "nameZh": "中华鹧鸪",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Fregetta grallaria",
+      "nameZh": "白腹舰海燕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Fringilla coelebs",
+      "nameZh": "苍头燕雀",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Fulica americana",
+      "nameZh": "美洲骨顶",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Furnarius leucopus",
+      "nameZh": "淡腿灶鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Furnarius rufus",
+      "nameZh": "棕灶鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Galerida cristata",
+      "nameZh": "凤头百灵",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallinago andina",
+      "nameZh": "山沙锥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallinago delicata",
+      "nameZh": "美洲沙锥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallinago imperialis",
+      "nameZh": "暗褐沙锥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallinago nemoricola",
+      "nameZh": "林沙锥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallinula chloropus",
+      "nameZh": "黑水鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallinula galeata",
+      "nameZh": "美洲黑水鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallinula tenebrosa",
+      "nameZh": "暗色水鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gallirex johnstoni",
+      "nameZh": "红胸蕉鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Galloperdix spadicea",
+      "nameZh": "赤鸡鹑",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Gallus sonneratii",
+      "nameZh": "灰原鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Garrulax castanotis",
+      "nameZh": "栗颊噪鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Garrulax leucolophus",
+      "nameZh": "白冠噪鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Garrulax maesi",
+      "nameZh": "褐胸噪鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gavicalis virescens",
+      "nameZh": "歌吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Geobiastes squamiger",
+      "nameZh": "鳞斑地三宝鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Geococcyx californianus",
+      "nameZh": "走鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Geokichla camaronensis",
+      "nameZh": "黑耳地鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geokichla citrina",
+      "nameZh": "橙头地鸫",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Geokichla gurneyi",
+      "nameZh": "橙色地鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geokichla sibirica",
+      "nameZh": "白眉地鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geopelia cuneata",
+      "nameZh": "姬地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geopelia humeralis",
+      "nameZh": "斑肩姬地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geopelia placida",
+      "nameZh": "和平地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geositta poeciloptera",
+      "nameZh": "草原掘穴雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Geothlypis trichas",
+      "nameZh": "黄喉地莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Geotrygon montana",
+      "nameZh": "红鹑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geotrygon saphirina",
+      "nameZh": "宝蓝鹑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geotrygon violacea",
+      "nameZh": "紫鹑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Geranoaetus albicaudatus",
+      "nameZh": "白尾鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Geranospiza caerulescens",
+      "nameZh": "鹤鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gliciphila melanops",
+      "nameZh": "茶冠澳蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gorsachius melanolophus",
+      "nameZh": "黑冠鳽",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria andicolus",
+      "nameZh": "纹头蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria guatimalensis",
+      "nameZh": "鳞斑蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria hypoleuca",
+      "nameZh": "褐背蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria nuchalis",
+      "nameZh": "栗枕蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria quitensis",
+      "nameZh": "褐蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria ruficapilla",
+      "nameZh": "栗顶蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria rufula",
+      "nameZh": "棕蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria squamigera",
+      "nameZh": "波纹蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaria varia",
+      "nameZh": "杂色蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grallaricula nana",
+      "nameZh": "蓝顶蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Grus grus",
+      "nameZh": "灰鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Guira guira",
+      "nameZh": "圭拉鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Guttera plumifera",
+      "nameZh": "长冠珠鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Guttera pucherani",
+      "nameZh": "冠珠鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gymnobucco bonapartei",
+      "nameZh": "灰喉拟啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gymnorhina tibicen",
+      "nameZh": "澳洲钟鹊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gymnorhinus cyanocephalus",
+      "nameZh": "蓝头鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Gyps fulvus",
+      "nameZh": "兀鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Gyps himalayensis",
+      "nameZh": "高山兀鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Haematopus fuliginosus",
+      "nameZh": "澳洲黑蛎鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Haematopus longirostris",
+      "nameZh": "澳洲斑蛎鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Haematortyx sanguiniceps",
+      "nameZh": "红头林鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Haemorhous mexicanus",
+      "nameZh": "家朱雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Hafferia fortis",
+      "nameZh": "乌蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Halcyon coromanda",
+      "nameZh": "赤翡翠",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Haliaeetus leucocephalus",
+      "nameZh": "白头海雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Haliastur sphenurus",
+      "nameZh": "啸鸢",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hamirostra melanosternon",
+      "nameZh": "黑胸钩嘴鸢",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Harpactes oreskios",
+      "nameZh": "橙胸咬鹃",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Harpia harpyja",
+      "nameZh": "角雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Helicolestes hamatus",
+      "nameZh": "黑臀食螺鸢",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Heloderma suspectum",
+      "nameZh": "吉拉毒蜥",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Hemitesia neumanni",
+      "nameZh": "纽氏丛莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Henicorhina leucophrys",
+      "nameZh": "灰胸林鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hieraaetus pennatus",
+      "nameZh": "靴隼雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Himantopus mexicanus",
+      "nameZh": "黑颈长脚鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Himantornis haematopus",
+      "nameZh": "噪秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hirundo rustica",
+      "nameZh": "家燕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hoploxypterus cayanus",
+      "nameZh": "杂色麦鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrobates pelagicus",
+      "nameZh": "暴风海燕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrornis cyaneus",
+      "nameZh": "蓝八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrornis elliotii",
+      "nameZh": "斑腹八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrornis guajanus",
+      "nameZh": "蓝尾八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrornis irena",
+      "nameZh": "马来蓝尾八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrornis oatesi",
+      "nameZh": "栗头八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrornis schneideri",
+      "nameZh": "施氏八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hydrornis soror",
+      "nameZh": "蓝背八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Hylocichla mustelina",
+      "nameZh": "棕林鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Icteria virens",
+      "nameZh": "黄胸大䳭莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Icterus croconotus",
+      "nameZh": "橙背拟鹂",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ictinia plumbea",
+      "nameZh": "南美灰鸢",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Iguana iguana",
+      "nameZh": "美洲鬣蜥",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Indicator minor",
+      "nameZh": "北非响蜜䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Irena puella",
+      "nameZh": "和平鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ithaginis cruentus",
+      "nameZh": "血雉",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Ixoreus naevius",
+      "nameZh": "杂色鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Jabiru mycteria",
+      "nameZh": "裸颈鹳",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Jacana jacana",
+      "nameZh": "肉垂水雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Junco hyemalis",
+      "nameZh": "暗眼灯草鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Jynx torquilla",
+      "nameZh": "蚁䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Knipolegus lophotes",
+      "nameZh": "冠黑霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lagopus lagopus",
+      "nameZh": "柳雷鸟",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Lagopus leucura",
+      "nameZh": "白尾雷鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lalage tricolor",
+      "nameZh": "白翅鸣鹃鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lamprotornis chalybaeus",
+      "nameZh": "大蓝耳辉椋鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lamprotornis hildebrandti",
+      "nameZh": "希德氏丽椋鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lamprotornis superbus",
+      "nameZh": "栗头丽椋鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Laniarius aethiopicus",
+      "nameZh": "埃塞黑鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Laniarius funebris",
+      "nameZh": "暗色黑鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Laniarius luehderi",
+      "nameZh": "卢氏黑鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lanius collaris",
+      "nameZh": "领伯劳",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lanius ludovicianus",
+      "nameZh": "呆头伯劳",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Larus argentatus",
+      "nameZh": "银鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Larus californicus",
+      "nameZh": "加州鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Larus canus",
+      "nameZh": "普通海鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Larus delawarensis",
+      "nameZh": "环嘴鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Larus fuscus",
+      "nameZh": "小黑背鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Larus marinus",
+      "nameZh": "大黑背鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Larus smithsonianus",
+      "nameZh": "美洲银鸥",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Leiothrix argentauris",
+      "nameZh": "银耳相思鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Leptotila cassinii",
+      "nameZh": "灰胸棕翅鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Leptotila plumbeiceps",
+      "nameZh": "灰头棕翅鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Leptotila rufaxilla",
+      "nameZh": "灰额棕翅鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Leptotila verreauxi",
+      "nameZh": "白尾梢棕翅鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lerwa lerwa",
+      "nameZh": "雪鹑",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lessonia rufa",
+      "nameZh": "棕背小霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Leuconotopicus borealis",
+      "nameZh": "红顶啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Leuconotopicus villosus",
+      "nameZh": "长嘴啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Leucopternis kuhli",
+      "nameZh": "白眉南美鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Leucopternis melanops",
+      "nameZh": "黑脸南美鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Leucosarcia melanoleuca",
+      "nameZh": "巨地鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Leucosticte tephrocotis",
+      "nameZh": "灰冠朱雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lewinia pectoralis",
+      "nameZh": "卢氏秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lewinia striata",
+      "nameZh": "灰胸秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lichenostomus melanops",
+      "nameZh": "黄冠吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Limnodromus scolopaceus",
+      "nameZh": "长嘴半蹼鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Limosa fedoa",
+      "nameZh": "云斑塍鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Liosceles thoracicus",
+      "nameZh": "锈纹窜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lissotis hartlaubii",
+      "nameZh": "灰黑腹鸨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lissotis melanogaster",
+      "nameZh": "褐黑腹鸨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lophoceros alboterminatus",
+      "nameZh": "冕弯嘴犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophoceros camurus",
+      "nameZh": "侏弯嘴犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophodytes cucullatus",
+      "nameZh": "棕胁秋沙鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lopholaimus antarcticus",
+      "nameZh": "髻鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophophanes cristatus",
+      "nameZh": "凤头山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lophophorus lhuysii",
+      "nameZh": "绿尾虹雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophotibis cristata",
+      "nameZh": "凤头林鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lophotis gindiana",
+      "nameZh": "黄冠鸨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Lophura bulweri",
+      "nameZh": "鳞背鹇",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophura diardi",
+      "nameZh": "戴氏火背鹇",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophura erythrophthalma",
+      "nameZh": "棕尾火背鹇",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophura ignita",
+      "nameZh": "凤冠火背鹇",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophura inornata",
+      "nameZh": "黑尾鹇",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Lophura nycthemera",
+      "nameZh": "白鹇",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Macropygia phasianella",
+      "nameZh": "褐鹃鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Macropygia ruficeps",
+      "nameZh": "小赤鹃鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Macropygia unchall",
+      "nameZh": "斑尾鹃鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Malacoptila fulvogularis",
+      "nameZh": "黑纹蓬头䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Malurus assimilis",
+      "nameZh": "紫背细尾鹩莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Malurus cyaneus",
+      "nameZh": "华丽细尾鹩莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Malurus lamberti",
+      "nameZh": "杂色细尾鹩莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Manorina flavigula",
+      "nameZh": "黄喉矿吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Manorina melanocephala",
+      "nameZh": "黑额矿吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mareca americana",
+      "nameZh": "绿眉鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mareca strepera",
+      "nameZh": "赤膀鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Megaceryle alcyon",
+      "nameZh": "白腹鱼狗",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Megaceryle torquata",
+      "nameZh": "棕腹鱼狗",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Megapodius cumingii",
+      "nameZh": "菲律宾塚雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Megapodius laperouse",
+      "nameZh": "马岛塚雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Megascops asio",
+      "nameZh": "东美角鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Megascops guatemalae",
+      "nameZh": "中美角鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melaenornis ardesiacus",
+      "nameZh": "黄眼黑鹟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Melaenornis pammelaina",
+      "nameZh": "南方黑鹟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Melanerpes aurifrons",
+      "nameZh": "金额啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melanerpes carolinus",
+      "nameZh": "红腹啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melanerpes erythrocephalus",
+      "nameZh": "红头啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melanerpes formicivorus",
+      "nameZh": "橡树啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melanerpes uropygialis",
+      "nameZh": "吉拉啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melaniparus fasciiventer",
+      "nameZh": "纹胸山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melanodryas cucullata",
+      "nameZh": "冠鸲鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Meleagris ocellata",
+      "nameZh": "眼斑吐绶鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Melierax poliopterus",
+      "nameZh": "灰歌鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Meliphaga lewinii",
+      "nameZh": "利氏吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melocichla mentalis",
+      "nameZh": "须薮莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melopsittacus undulatus",
+      "nameZh": "虎皮鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Melospiza georgiana",
+      "nameZh": "沼泽带鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melospiza melodia",
+      "nameZh": "歌带鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melozone crissalis",
+      "nameZh": "加州唧鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Melozone fusca",
+      "nameZh": "棕喉唧鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mentocrex kioloides",
+      "nameZh": "马岛林秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Menura alberti",
+      "nameZh": "艾氏琴鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Menura novaehollandiae",
+      "nameZh": "华丽琴鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mergus merganser",
+      "nameZh": "普通秋沙鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Merops apiaster",
+      "nameZh": "黄喉蜂虎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Merops ornatus",
+      "nameZh": "彩虹蜂虎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mesembrinibis cayennensis",
+      "nameZh": "绿鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Micrastur buckleyi",
+      "nameZh": "巴氏林隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Micrastur gilvicollis",
+      "nameZh": "细纹林隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Micrastur mintoni",
+      "nameZh": "隐林隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Micrastur mirandollei",
+      "nameZh": "灰背林隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Micrastur ruficollis",
+      "nameZh": "斑林隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Micrastur semitorquatus",
+      "nameZh": "领林隼",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mimus polyglottos",
+      "nameZh": "小嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mimus saturninus",
+      "nameZh": "淡褐小嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mitu salvini",
+      "nameZh": "白腹盔嘴雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mitu tomentosum",
+      "nameZh": "无冠盔嘴雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mitu tuberosum",
+      "nameZh": "巨嘴盔嘴雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mixornis gularis",
+      "nameZh": "纹胸鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mniotilta varia",
+      "nameZh": "黑白森莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Molothrus ater",
+      "nameZh": "褐头牛鹂",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Molothrus bonariensis",
+      "nameZh": "紫辉牛鹂",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Momotus aequatorialis",
+      "nameZh": "高原翠鴗",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Momotus mexicanus",
+      "nameZh": "锈顶翠鴗",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Momotus momota",
+      "nameZh": "亚马逊翠鴗",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Monasa atra",
+      "nameZh": "黑䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Monasa morphoeus",
+      "nameZh": "白额黑䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Monasa nigrifrons",
+      "nameZh": "黑额黑䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Monticola sharpei",
+      "nameZh": "岩鸲鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Morphnus guianensis",
+      "nameZh": "冠雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Motacilla cinerea",
+      "nameZh": "灰鹡鸰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Motacilla flava",
+      "nameZh": "西黄鹡鸰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Motacilla flaviventris",
+      "nameZh": "马岛鹡鸰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Muscisaxicola maclovianus",
+      "nameZh": "暗脸地霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myadestes ralloides",
+      "nameZh": "安第斯孤鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Myadestes townsendi",
+      "nameZh": "坦氏孤鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Mycteria americana",
+      "nameZh": "黑头鹮鹳",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myiagra rubecula",
+      "nameZh": "铅灰阔嘴鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myiarchus cinerascens",
+      "nameZh": "灰喉蝇霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myiarchus crinitus",
+      "nameZh": "大冠蝇霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myiomela leucura",
+      "nameZh": "白尾蓝地鸲",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Myiothlypis coronata",
+      "nameZh": "褐冠王森莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myophonus caeruleus",
+      "nameZh": "白斑紫啸鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Myophonus glaucinus",
+      "nameZh": "巽他啸鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Myophonus melanurus",
+      "nameZh": "光泽紫啸鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Myrmelastes hyperythrus",
+      "nameZh": "铅色蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myrmoborus myotherinus",
+      "nameZh": "黑脸蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myrmoderus ferrugineus",
+      "nameZh": "棕背蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myrmornis torquata",
+      "nameZh": "斑翅蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Myrmothera campanisona",
+      "nameZh": "拟鸫蚁鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Mystacornis crossleyi",
+      "nameZh": "克氏须鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nectarinia purpureiventris",
+      "nameZh": "紫胸花蜜鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Neochen jubata",
+      "nameZh": "绿翅雁",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Neochmia temporalis",
+      "nameZh": "红眉火尾雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Neocossyphus rufus",
+      "nameZh": "红尾蚁鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Neoctantes niger",
+      "nameZh": "黑丛蚁鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Neomorphus geoffroyi",
+      "nameZh": "棕腹鸡鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Neomorphus rufipennis",
+      "nameZh": "棕翅鸡鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Neomorphus squamiger",
+      "nameZh": "鳞鸡鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Neophema pulchella",
+      "nameZh": "绿宝石鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Neotis ludwigii",
+      "nameZh": "黑头鸨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nesillas typica",
+      "nameZh": "马岛薮莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nesoenas picturatus",
+      "nameZh": "马达加斯加斑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Nesoptilotis leucotis",
+      "nameZh": "白耳吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nigrita fusconotus",
+      "nameZh": "白胸黑梅花雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Niltava sumatrana",
+      "nameZh": "苏门答腊仙鹟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ninox boobook",
+      "nameZh": "南鹰鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nisaetus alboniger",
+      "nameZh": "马来鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nisaetus cirrhatus",
+      "nameZh": "凤头鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nisaetus nanus",
+      "nameZh": "华氏鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nisaetus nipalensis",
+      "nameZh": "鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nothocercus bonapartei",
+      "nameZh": "黑头林䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nothocercus julius",
+      "nameZh": "红头林䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nothocrax urumutum",
+      "nameZh": "夜冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nothura maculosa",
+      "nameZh": "斑拟䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nucifraga columbiana",
+      "nameZh": "加利福尼亚星鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Numenius americanus",
+      "nameZh": "长嘴杓鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Numida meleagris",
+      "nameZh": "珠鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nyctanassa violacea",
+      "nameZh": "黄冠夜鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nycticorax nycticorax",
+      "nameZh": "夜鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nyctidromus albicollis",
+      "nameZh": "帕拉夜鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Nymphicus hollandicus",
+      "nameZh": "玄凤鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Nystalus chacuru",
+      "nameZh": "白耳蓬头䴕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ocyphaps lophotes",
+      "nameZh": "冠鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Odontophorus balliviani",
+      "nameZh": "纹颊林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Odontophorus capueira",
+      "nameZh": "斑翅林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Odontophorus erythrops",
+      "nameZh": "棕额林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Odontophorus gujanensis",
+      "nameZh": "云斑林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Odontophorus leucolaemus",
+      "nameZh": "白喉林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Odontophorus speciosus",
+      "nameZh": "棕胸林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Odontophorus stellatus",
+      "nameZh": "黄眼斑林鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Oenanthe oenanthe",
+      "nameZh": "穗䳭",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Oreoica gutturalis",
+      "nameZh": "冠钟鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Oreortyx pictus",
+      "nameZh": "山翎鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Oreoscoptes montanus",
+      "nameZh": "高山弯嘴嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Origma solitaria",
+      "nameZh": "岩刺莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Oriolus sagittatus",
+      "nameZh": "绿背黄鹂",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ortalis araucuan",
+      "nameZh": "巴西小冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ortalis canicollis",
+      "nameZh": "查科小冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ortalis guttata",
+      "nameZh": "鳞斑小冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ortalis motmot",
+      "nameZh": "小冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ortalis superciliaris",
+      "nameZh": "黄眉小冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ortalis vetula",
+      "nameZh": "纯色小冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Orthonyx temminckii",
+      "nameZh": "刺尾鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Orthotomus sericeus",
+      "nameZh": "红头缝叶莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Otus fuliginosus",
+      "nameZh": "巴拉望角鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Otus spilocephalus",
+      "nameZh": "黄嘴角鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Oxylabes madagascariensis",
+      "nameZh": "白喉马岛莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pachycephala olivacea",
+      "nameZh": "绿啸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pachycephala pectoralis",
+      "nameZh": "金啸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pachycephala rufiventris",
+      "nameZh": "棕啸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Parabuteo unicinctus",
+      "nameZh": "栗翅鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pardalotus punctatus",
+      "nameZh": "斑翅食蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pardalotus striatus",
+      "nameZh": "纹翅食蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Passer domesticus",
+      "nameZh": "家麻雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Passerella iliaca",
+      "nameZh": "狐色雀鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Passerina caerulea",
+      "nameZh": "斑翅蓝彩鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Patagioenas cayennensis",
+      "nameZh": "淡腹鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Patagioenas fasciata",
+      "nameZh": "斑尾鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Patagioenas picazuro",
+      "nameZh": "红头鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Patagioenas plumbea",
+      "nameZh": "铅灰鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Patagioenas speciosa",
+      "nameZh": "鳞斑鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pavo muticus",
+      "nameZh": "绿孔雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pelecanus erythrorhynchos",
+      "nameZh": "美洲鹈鹕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Peliperdix lathami",
+      "nameZh": "林鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pellorneum capistratum",
+      "nameZh": "黑冠幽鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pellorneum ruficeps",
+      "nameZh": "棕头幽鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope barbata",
+      "nameZh": "须冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope jacquacu",
+      "nameZh": "棕胸冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope jacucaca",
+      "nameZh": "白眉冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope marail",
+      "nameZh": "绿背冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope montagnii",
+      "nameZh": "安第斯冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope obscura",
+      "nameZh": "乌腿冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope ortoni",
+      "nameZh": "古铜冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope pileata",
+      "nameZh": "白顶冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope purpurascens",
+      "nameZh": "紫冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Penelope superciliaris",
+      "nameZh": "眉纹冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Perdix hodgsoniae",
+      "nameZh": "高原山鹑",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Periparus ater",
+      "nameZh": "煤山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Perisoreus canadensis",
+      "nameZh": "灰噪鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Perisoreus infaustus",
+      "nameZh": "北噪鸦",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pernis ptilorhynchus",
+      "nameZh": "凤头蜂鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Petroica boodang",
+      "nameZh": "绯红鸲鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Petroica phoenicea",
+      "nameZh": "火红鸲鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Petroica rodinogaster",
+      "nameZh": "粉红鸲鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Petroica rosea",
+      "nameZh": "瑰色鸲鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Peucaea cassinii",
+      "nameZh": "卡氏猛雀鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phaethornis hispidus",
+      "nameZh": "白髯隐蜂鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Phaethornis longirostris",
+      "nameZh": "西长尾隐蜂鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Phaethornis malaris",
+      "nameZh": "大嘴隐蜂鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Phainopepla nitens",
+      "nameZh": "黑丝鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phaps chalcoptera",
+      "nameZh": "铜翅鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Phaps elegans",
+      "nameZh": "林铜翅鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pheucticus melanocephalus",
+      "nameZh": "黑头斑翅雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Philemon corniculatus",
+      "nameZh": "噪吮蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phimosus infuscatus",
+      "nameZh": "裸脸鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phlegopsis nigromaculata",
+      "nameZh": "黑斑裸眼蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phoeniculus bollei",
+      "nameZh": "白头林戴胜",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phoeniculus purpureus",
+      "nameZh": "绿林戴胜",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phoenicurus ochruros",
+      "nameZh": "赭红尾鸲",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Phoenicurus phoenicurus",
+      "nameZh": "欧亚红尾鸲",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Phoenicurus schisticeps",
+      "nameZh": "白喉红尾鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Phylidonyris niger",
+      "nameZh": "白颊澳蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phylidonyris novaehollandiae",
+      "nameZh": "黄翅澳蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phyllastrephus flavostriatus",
+      "nameZh": "黄纹旋木鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Phylloscopus trivirgatus",
+      "nameZh": "山柳莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Piaya cayana",
+      "nameZh": "灰腹棕鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pica hudsonia",
+      "nameZh": "黑嘴喜鹊",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Picathartes oreas",
+      "nameZh": "灰颈岩鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Picus chlorolophus",
+      "nameZh": "黄冠啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Picus rabieri",
+      "nameZh": "红颈绿啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Picus viridis",
+      "nameZh": "绿啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pilherodius pileatus",
+      "nameZh": "蓝嘴黑顶鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pipile cujubi",
+      "nameZh": "红喉鸣冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pipile cumanensis",
+      "nameZh": "蓝喉鸣冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pipile pipile",
+      "nameZh": "鸣冠雉",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pipilo erythrophthalmus",
+      "nameZh": "棕胁唧鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pipilo maculatus",
+      "nameZh": "斑唧鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pipreola riefferii",
+      "nameZh": "绿黑食果伞鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Piranga ludoviciana",
+      "nameZh": "黄腹丽唐纳雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pitangus sulphuratus",
+      "nameZh": "大食蝇霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pitta angolensis",
+      "nameZh": "非洲八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pitta moluccensis",
+      "nameZh": "蓝翅八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pitta sordida",
+      "nameZh": "绿胸八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pitta versicolor",
+      "nameZh": "噪八色鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Platalea ajaja",
+      "nameZh": "粉红琵鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Platycercus adscitus",
+      "nameZh": "淡头玫瑰鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Platycercus elegans",
+      "nameZh": "深红玫瑰鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Platycercus eximius",
+      "nameZh": "东方玫瑰鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Platycercus icterotis",
+      "nameZh": "澳西玫瑰鹦鹉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Plegadis chihi",
+      "nameZh": "白脸彩鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ploceus alienus",
+      "nameZh": "奇异织布鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ploceus insignis",
+      "nameZh": "褐顶织布鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Podargus strigoides",
+      "nameZh": "茶色蛙口夜鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Podilymbus podiceps",
+      "nameZh": "斑嘴巨䴙䴘",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Poecile atricapillus",
+      "nameZh": "黑顶山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Poecile carolinensis",
+      "nameZh": "卡罗山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Poecile gambeli",
+      "nameZh": "北美白眉山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Poecile montanus",
+      "nameZh": "褐头山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Poecile rufescens",
+      "nameZh": "栗背山雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Poephila acuticauda",
+      "nameZh": "长尾草雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pogona minor",
+      "nameZh": "侏儒龙蜥",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pogona vitticeps",
+      "nameZh": "鬃狮蜥",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pogonocichla stellata",
+      "nameZh": "白星丛鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Polyboroides typus",
+      "nameZh": "非洲鬣鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Polyplectron bicalcaratum",
+      "nameZh": "灰孔雀雉",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Polyplectron chalcurum",
+      "nameZh": "铜尾孔雀雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Polyplectron napoleonis",
+      "nameZh": "巴拉旺孔雀雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Polyplectron schleiermacheri",
+      "nameZh": "加里曼丹孔雀雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pomatorhinus ruficollis",
+      "nameZh": "棕颈钩嘴鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pomatostomus superciliosus",
+      "nameZh": "白眉弯嘴鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pomatostomus temporalis",
+      "nameZh": "灰冠弯嘴鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pooecetes gramineus",
+      "nameZh": "栗肩雀鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Porphyrio porphyrio",
+      "nameZh": "西紫水鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Porphyrolaema porphyrolaema",
+      "nameZh": "紫喉伞鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Porzana carolina",
+      "nameZh": "黑脸田鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Prionochilus plateni",
+      "nameZh": "巴拉望啄花鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Prunella collaris",
+      "nameZh": "领岩鹨",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Psarocolius angustifrons",
+      "nameZh": "褐背拟掠鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Psarocolius decumanus",
+      "nameZh": "冠拟椋鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pseudastur albicollis",
+      "nameZh": "白南美鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pseudoleistes guirahuro",
+      "nameZh": "黄腰沼泽雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pseudospingus verticalis",
+      "nameZh": "直纹拟唐纳雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pseudotriccus ruficeps",
+      "nameZh": "棕头侏霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Psiloscops flammeolus",
+      "nameZh": "美洲角鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Psophia crepitans",
+      "nameZh": "灰翅喇叭声鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Psophia leucoptera",
+      "nameZh": "白翅喇叭声鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Psophia viridis",
+      "nameZh": "绿翅喇叭声鹤",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Psophodes olivaceus",
+      "nameZh": "绿啸冠鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pternistis hildebrandti",
+      "nameZh": "希德氏鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pternistis jacksoni",
+      "nameZh": "肯尼亚鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pternistis leucoscepus",
+      "nameZh": "黄喉鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pternistis nobilis",
+      "nameZh": "艳鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pternistis squamatus",
+      "nameZh": "鳞斑鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pterodroma defilippiana",
+      "nameZh": "迪氏圆尾鹱",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pterodroma phaeopygia",
+      "nameZh": "暗腰圆尾鹱",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ptilonorhynchus violaceus",
+      "nameZh": "缎蓝园丁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ptilotula keartlandi",
+      "nameZh": "灰头吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ptilotula penicillata",
+      "nameZh": "白痣吸蜜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pucrasia macrolopha",
+      "nameZh": "勺鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Pycnonotus xanthopygos",
+      "nameZh": "白眶鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pycnoptilus floccosus",
+      "nameZh": "随莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pyriglena leuconota",
+      "nameZh": "白背红眼蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Pyrrholaemus sagittatus",
+      "nameZh": "斑刺莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Quiscalus major",
+      "nameZh": "宽尾拟八哥",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Quiscalus mexicanus",
+      "nameZh": "大尾拟八哥",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Quiscalus quiscula",
+      "nameZh": "普通拟八哥",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Rallina eurizonoides",
+      "nameZh": "白喉斑秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rallina fasciata",
+      "nameZh": "红腿斑秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rallus limicola",
+      "nameZh": "弗吉尼亚秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rallus madagascariensis",
+      "nameZh": "马岛秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Ramphastos toco",
+      "nameZh": "巨嘴鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ramphastos tucanus",
+      "nameZh": "白喉鵎鵼〔红嘴鵎鵼〕",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ramphastos vitellinus",
+      "nameZh": "凹嘴巨嘴鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Ramphocelus carbo",
+      "nameZh": "银色肿嘴雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Recurvirostra americana",
+      "nameZh": "褐胸反嘴鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Regulus ignicapilla",
+      "nameZh": "火冠戴菊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Regulus satrapa",
+      "nameZh": "金冠戴菊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rhea americana",
+      "nameZh": "大美洲鸵",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rhegmatorhina melanosticta",
+      "nameZh": "发冠蚁鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rheinardia ocellata",
+      "nameZh": "冠眼斑雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Rhipidura albiscapa",
+      "nameZh": "灰扇尾鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rhipidura leucophrys",
+      "nameZh": "黑白扇尾鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rhipidura phoenicura",
+      "nameZh": "红尾扇尾鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rhipidura rufifrons",
+      "nameZh": "棕额扇尾鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rhynchotus rufescens",
+      "nameZh": "红翅䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rollulus rouloul",
+      "nameZh": "冕鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Rostrhamus sociabilis",
+      "nameZh": "食螺鸢",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Rupornis magnirostris",
+      "nameZh": "阔嘴鵟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sagittarius serpentarius",
+      "nameZh": "鹭鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sakesphorus luctuosus",
+      "nameZh": "辉蚁鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Salpinctes obsoletus",
+      "nameZh": "岩鹪鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Saltator cinctus",
+      "nameZh": "花脸舞雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Saltator coerulescens",
+      "nameZh": "灰背舞雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sarcoramphus papa",
+      "nameZh": "王鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sarothrura insularis",
+      "nameZh": "马岛侏秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sarothrura pulchra",
+      "nameZh": "白斑侏秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sarothrura watersi",
+      "nameZh": "细嘴侏秧鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sayornis nigricans",
+      "nameZh": "黑长尾霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sayornis phoebe",
+      "nameZh": "灰胸长尾霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sayornis saya",
+      "nameZh": "棕腹长尾霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Scleroptila afra",
+      "nameZh": "灰翅鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sclerurus mexicanus",
+      "nameZh": "茶喉硬尾雀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Scolopax minor",
+      "nameZh": "小丘鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Scolopax rusticola",
+      "nameZh": "丘鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Scotopelia peli",
+      "nameZh": "横斑渔鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Scytalopus latrans",
+      "nameZh": "黑窜鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Seiurus aurocapilla",
+      "nameZh": "橙顶灶莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sericornis frontalis",
+      "nameZh": "白眉丝刺莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sericornis magnirostra",
+      "nameZh": "巨嘴丝刺莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Setopagis parvula",
+      "nameZh": "小夜鹰",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Setophaga coronata",
+      "nameZh": "黄腰白喉林莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Setophaga palmarum",
+      "nameZh": "棕榈林莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Setophaga pinus",
+      "nameZh": "松莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Setophaga ruticilla",
+      "nameZh": "橙尾鸲莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sheppardia cyornithopsis",
+      "nameZh": "颊须阿卡拉鸲〔低地阿卡拉鸲〕",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sheppardia lowei",
+      "nameZh": "南坦尚火冠鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sialia currucoides",
+      "nameZh": "山蓝鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sialia mexicana",
+      "nameZh": "西方蓝鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sialia sialis",
+      "nameZh": "东蓝鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sitta canadensis",
+      "nameZh": "红胸䴓",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sitta carolinensis",
+      "nameZh": "白胸䴓",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sitta europaea",
+      "nameZh": "普通䴓",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spatula cyanoptera",
+      "nameZh": "桂红鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spatula discors",
+      "nameZh": "蓝翅鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spatula rhynchotis",
+      "nameZh": "黑顶琵嘴鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sphecotheres vieilloti",
+      "nameZh": "澳裸眼鹂",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sphyrapicus nuchalis",
+      "nameZh": "红颈吸汁啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sphyrapicus thyroideus",
+      "nameZh": "威氏吸汁啄木鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spilopelia chinensis",
+      "nameZh": "珠颈斑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Spilopelia senegalensis",
+      "nameZh": "棕斑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Spilornis cheela",
+      "nameZh": "蛇雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spinus magellanicus",
+      "nameZh": "冠金翅雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Spinus psaltria",
+      "nameZh": "暗背金翅雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Spizaetus isidori",
+      "nameZh": "黑栗雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spizaetus melanoleucus",
+      "nameZh": "黑白鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spizaetus ornatus",
+      "nameZh": "丽鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spizaetus tyrannus",
+      "nameZh": "黑鹰雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spizella pallida",
+      "nameZh": "褐雀鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Spizella passerina",
+      "nameZh": "棕顶雀鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Stachyris herberti",
+      "nameZh": "乌穗鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Stelgidillas gracilirostris",
+      "nameZh": "细嘴绿鹎",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Stephanoaetus coronatus",
+      "nameZh": "非洲冠雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Stiphrornis erythrothorax",
+      "nameZh": "林鸲",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Stipiturus malachurus",
+      "nameZh": "帚尾鹩莺",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Strepera fuliginosa",
+      "nameZh": "黑噪钟鹊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Strepera graculina",
+      "nameZh": "斑噪钟鹊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Strepera versicolor",
+      "nameZh": "灰噪钟鹊",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Streptopelia capicola",
+      "nameZh": "环颈斑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Streptopelia decipiens",
+      "nameZh": "哀斑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Streptopelia lugens",
+      "nameZh": "粉胸斑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Streptopelia turtur",
+      "nameZh": "欧斑鸠",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Strix aluco",
+      "nameZh": "西灰林鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Strix leptogrammica",
+      "nameZh": "褐林鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Strix varia",
+      "nameZh": "横斑林鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Strix woodfordii",
+      "nameZh": "非洲林鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Struthidea cinerea",
+      "nameZh": "灰短嘴澳鸦",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Struthio camelus",
+      "nameZh": "非洲鸵鸟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Sturnella neglecta",
+      "nameZh": "西方草地鹨",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sturnus unicolor",
+      "nameZh": "纯色椋鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Sublegatus obscurior",
+      "nameZh": "亚马孙灌丛霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Syrigma sibilatrix",
+      "nameZh": "啸鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Syrmaticus reevesii",
+      "nameZh": "白冠长尾雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Tachybaptus novaehollandiae",
+      "nameZh": "黑喉小䴙䴘",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tadorna tadornoides",
+      "nameZh": "棕胸麻鸭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tangara vassorii",
+      "nameZh": "蓝黑唐加拉雀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Tapera naevia",
+      "nameZh": "纵纹鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Taraba major",
+      "nameZh": "大蚁鵙",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tarsiger cyanurus",
+      "nameZh": "红胁蓝尾鸲",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Tauraco livingstonii",
+      "nameZh": "利氏蕉鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tauraco schalowi",
+      "nameZh": "沙氏蕉鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tauraco schuettii",
+      "nameZh": "黑嘴蕉鹃",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Terathopius ecaudatus",
+      "nameZh": "短尾雕",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Terpsiphone cyanescens",
+      "nameZh": "蓝寿带",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Terpsiphone mutata",
+      "nameZh": "马岛寿带",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Terrapene triunguis",
+      "nameZh": "三趾箱龟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Tetraogallus tibetanus",
+      "nameZh": "藏雪鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Tetraophasis obscurus",
+      "nameZh": "雉鹑",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Thamnophis proximus",
+      "nameZh": "西部束带蛇",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Theristicus caerulescens",
+      "nameZh": "铅色鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Theristicus caudatus",
+      "nameZh": "黄颈鹮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Thryomanes bewickii",
+      "nameZh": "比氏苇鹪鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tigrisoma fasciatum",
+      "nameZh": "横纹虎鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tigrisoma lineatum",
+      "nameZh": "栗虎鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tigrisoma mexicanum",
+      "nameZh": "裸喉虎鹭",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tinamus guttatus",
+      "nameZh": "白喉䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tinamus major",
+      "nameZh": "大䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tinamus solitarius",
+      "nameZh": "孤䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tinamus tao",
+      "nameZh": "灰䳍",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tockus deckeni",
+      "nameZh": "斑嘴弯嘴犀鸟",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Toxostoma curvirostre",
+      "nameZh": "弯嘴嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Toxostoma longirostre",
+      "nameZh": "长弯嘴嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Toxostoma redivivum",
+      "nameZh": "加州弯嘴嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Toxostoma rufum",
+      "nameZh": "褐弯嘴嘲鸫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tragopan temminckii",
+      "nameZh": "红腹角雉",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Treron calvus",
+      "nameZh": "非洲绿鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Tringa melanoleuca",
+      "nameZh": "大黄脚鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tringa semipalmata",
+      "nameZh": "斑翅鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tringa solitaria",
+      "nameZh": "褐腰草鹬",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Trochalopteron milnei",
+      "nameZh": "赤尾噪鹛",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Troglodytes aedon",
+      "nameZh": "莺鹪鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Troglodytes troglodytes",
+      "nameZh": "鹪鹩",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Turdus albicollis",
+      "nameZh": "南美白颈鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus amaurochalinus",
+      "nameZh": "乳白腹鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus boulboul",
+      "nameZh": "灰翅鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus cardis",
+      "nameZh": "乌灰鸫",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Turdus chiguanco",
+      "nameZh": "奇瓜科鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus dissimilis",
+      "nameZh": "黑胸鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus falcklandii",
+      "nameZh": "南方鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus fulviventris",
+      "nameZh": "栗腹鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus fumigatus",
+      "nameZh": "可可鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus fuscater",
+      "nameZh": "大棕鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus hauxwelli",
+      "nameZh": "豪氏鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus hortulorum",
+      "nameZh": "灰背鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus ignobilis",
+      "nameZh": "黑嘴鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus leucomelas",
+      "nameZh": "淡胸鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus nudigenis",
+      "nameZh": "裸眼鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus obscurus",
+      "nameZh": "白眉鸫〔眉鸫〕",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus olivaceus",
+      "nameZh": "橄榄鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus pelios",
+      "nameZh": "非洲鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus philomelos",
+      "nameZh": "欧歌鸫",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Turdus rubrocanus",
+      "nameZh": "灰头鸫",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Turdus rufiventris",
+      "nameZh": "棕腹鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus serranus",
+      "nameZh": "亮背鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turdus tephronotus",
+      "nameZh": "非洲裸眼鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turnix maculosus",
+      "nameZh": "红背三趾鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Turnix suscitator",
+      "nameZh": "棕三趾鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Turnix varius",
+      "nameZh": "彩三趾鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Turnix velox",
+      "nameZh": "小三趾鹑",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Turtur afer",
+      "nameZh": "蓝斑森鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turtur brehmeri",
+      "nameZh": "蓝头森鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turtur chalcospilos",
+      "nameZh": "绿点森鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Turtur tympanistria",
+      "nameZh": "白胸森鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Tympanuchus phasianellus",
+      "nameZh": "尖尾松鸡",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Tyrannus forficatus",
+      "nameZh": "剪尾王霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tyrannus melancholicus",
+      "nameZh": "热带王霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tyrannus savana",
+      "nameZh": "叉尾王霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tyrannus tyrannus",
+      "nameZh": "东王霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tyrannus verticalis",
+      "nameZh": "西王霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tyrannus vociferans",
+      "nameZh": "卡氏王霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Tyto alba",
+      "nameZh": "西仓鸮",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Upupa epops",
+      "nameZh": "戴胜",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Urocissa erythroryncha",
+      "nameZh": "红嘴蓝鹊",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Urocissa whiteheadi",
+      "nameZh": "白翅蓝鹊",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Vanellus coronatus",
+      "nameZh": "冕麦鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Vanellus indicus",
+      "nameZh": "肉垂麦鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Vanellus miles",
+      "nameZh": "白颈麦鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Varanus niloticus",
+      "nameZh": "尼罗河巨蜥",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Varanus salvator",
+      "nameZh": "圆鼻巨蜥",
+      "source": "sp2000_2026"
+    },
+    {
+      "scientificName": "Volatinia jacarina",
+      "nameZh": "蓝黑草鹀",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Vultur gryphus",
+      "nameZh": "安第斯神鹫",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Xanthocephalus xanthocephalus",
+      "nameZh": "黄头黑鹂",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Xenoperdix udzungwensis",
+      "nameZh": "坦桑尼亚林鹧鸪",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Xolmis velatus",
+      "nameZh": "白腰蒙霸鹟",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Zapornia tabuensis",
+      "nameZh": "无斑田鸡",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Zenaida asiatica",
+      "nameZh": "白翅哀鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Zenaida macroura",
+      "nameZh": "哀鸽",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Zentrygon frenata",
+      "nameZh": "白喉鹑鸠",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Zonotrichia albicollis",
+      "nameZh": "白喉带鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Zonotrichia atricapilla",
+      "nameZh": "金冠带鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Zonotrichia capensis",
+      "nameZh": "红领带鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Zonotrichia leucophrys",
+      "nameZh": "白冠带鹀",
+      "source": "ioc_multiling_15.2"
+    },
+    {
+      "scientificName": "Zoothera dauma",
+      "nameZh": "虎斑地鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Zoothera lunulata",
+      "nameZh": "绿尾地鸫",
+      "source": "gbif"
+    },
+    {
+      "scientificName": "Zosterops lateralis",
+      "nameZh": "灰胸绣眼鸟",
+      "source": "ioc_multiling_15.2"
+    }
+  ]
+}

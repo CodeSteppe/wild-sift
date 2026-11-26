@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { parseProjectBackup } from '../backup'
-import { deleteProjects, importProject, listImages, listProjects } from '../db'
+import { countProjectImages, deleteProjects, importProject, listImages, listProjects } from '../db'
 import { messageOf } from '../errorMessage'
 import { parseSitesCsv } from '../parsing'
 import type { ProjectFormState, ProjectStats, WorkspaceView } from '../appTypes'
@@ -11,6 +11,7 @@ interface UseProjectActionsOptions {
   currentProject: Ref<Project | null>
   records: Ref<ImageRecord[]>
   projectStats: Ref<ProjectStats>
+  busy: Ref<boolean>
   loading: Ref<boolean>
   view: Ref<WorkspaceView>
   showProjectForm: Ref<boolean>
@@ -27,6 +28,7 @@ export function useProjectActions({
   currentProject,
   records,
   projectStats,
+  busy,
   loading,
   view,
   showProjectForm,
@@ -40,10 +42,9 @@ export function useProjectActions({
   const selectedProjectIds = ref<string[]>([])
 
   async function refreshProjectStats(): Promise<void> {
-    const entries = await Promise.all(projects.value.map(async (project) => {
-      const images = await listImages(project.id)
-      return [project.id, { images: images.length, reviewed: images.filter((record) => record.annotation?.verified).length }] as const
-    }))
+    const entries = await Promise.all(projects.value.map(async (project) =>
+      [project.id, await countProjectImages(project.id)] as const,
+    ))
     projectStats.value = Object.fromEntries(entries)
   }
 
@@ -145,6 +146,10 @@ export function useProjectActions({
   }
 
   async function deleteCurrentProject(): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能删除项目。')
+      return
+    }
     const project = currentProject.value
     if (!project || !window.confirm(`确定删除项目「${project.name}」及其全部本地元数据吗？原始影像文件不会被删除。`)) return
     let deletedImageIds: string[]
@@ -175,6 +180,10 @@ export function useProjectActions({
   }
 
   async function deleteSelectedProjects(): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能删除项目。')
+      return
+    }
     const projectIds = [...new Set(selectedProjectIds.value)]
       .filter((id) => projects.value.some((project) => project.id === id))
     if (!projectIds.length) return
@@ -263,6 +272,11 @@ export function useProjectActions({
   async function restoreBackup(event: Event): Promise<void> {
     const file = (event.target as HTMLInputElement).files?.[0]
     if (!file) return
+    if (busy.value) {
+      showError('推理队列运行期间不能恢复项目备份。')
+      ;(event.target as HTMLInputElement).value = ''
+      return
+    }
     try {
       const { project, images } = parseProjectBackup(await file.text())
       await importProject(project, images)

@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type Ref } from 'vue'
-import { deleteImageRecord } from '../db'
+import { deleteImageRecord, updateImageRecord as updateStoredImageRecord } from '../db'
 import { messageOf } from '../errorMessage'
 import { makeImageRecord } from '../parsing'
 import { bilingualSpeciesName, chineseSpeciesName, englishSpeciesName } from '../speciesNames'
@@ -45,6 +45,7 @@ export function useReviewWorkspace({
   const endDateFilter = ref('')
   const imageInput = ref<HTMLInputElement | null>(null)
   const directoryInput = ref<HTMLInputElement | null>(null)
+  const reattachInput = ref<HTMLInputElement | null>(null)
   const imageCanvasElement = ref<HTMLDivElement | null>(null)
   const imageCanvasSize = ref({ width: 0, height: 0 })
   const fileVersion = ref(0)
@@ -70,7 +71,7 @@ export function useReviewWorkspace({
     taxonName: '',
     englishName: '',
     scientificName: '',
-    count: 1 as number | undefined,
+    count: 1 as number | undefined | '',
     individualId: '',
     notes: '',
     annotatedBy: '',
@@ -83,22 +84,35 @@ export function useReviewWorkspace({
   const pendingRecords = computed(() => records.value.length - reviewedRecords.value)
   const cameras = computed(() => [...new Set(records.value.map((record) => record.cameraId).filter(Boolean))].sort() as string[])
   const speciesOptions = computed(() => [...new Set(records.value.map((record) => record.annotation?.taxonName).filter(Boolean))].sort() as string[])
-  const filteredRecords = computed(() => {
-    const search = query.value.trim().toLowerCase()
-    return records.value.filter((record) => {
-      if (filterMode.value === 'pending' && record.annotation?.verified) return false
-      if (filterMode.value === 'reviewed' && !record.annotation?.verified) return false
-      if (filterMode.value === 'empty' && !record.annotation?.isFalseTrigger) return false
-      if (filterMode.value === 'detections' && record.detections.length === 0) return false
-      if (filterMode.value === 'metadata' && record.captureTime && record.cameraId) return false
-      if (cameraFilter.value && record.cameraId !== cameraFilter.value) return false
-      if (siteFilter.value && record.siteId !== siteFilter.value) return false
-      if (speciesFilter.value && record.annotation?.taxonName !== speciesFilter.value) return false
-      if (startDateFilter.value && (record.captureTime || '').slice(0, 10) < startDateFilter.value) return false
-      if (endDateFilter.value && (record.captureTime || '').slice(0, 10) > endDateFilter.value) return false
-      return !search || `${record.fileName} ${record.filePath} ${record.cameraId || ''} ${record.annotation?.taxonName || ''} ${record.annotation?.englishName || ''}`.toLowerCase().includes(search)
-    })
-  })
+  const searchText = computed(() => query.value.trim().toLowerCase())
+  function matchesReviewFilters(record: ImageRecord, includeSiteFilter = true): boolean {
+    if (filterMode.value === 'pending' && record.annotation?.verified) return false
+    if (filterMode.value === 'reviewed' && !record.annotation?.verified) return false
+    if (filterMode.value === 'empty' && !record.annotation?.isFalseTrigger) return false
+    if (filterMode.value === 'detections' && record.detections.length === 0) return false
+    if (filterMode.value === 'metadata' && record.captureTime && record.cameraId) return false
+    if (cameraFilter.value && record.cameraId !== cameraFilter.value) return false
+    if (includeSiteFilter && siteFilter.value && record.siteId !== siteFilter.value) return false
+    if (speciesFilter.value && record.annotation?.taxonName !== speciesFilter.value) return false
+    if (startDateFilter.value && (record.captureTime || '').slice(0, 10) < startDateFilter.value) return false
+    if (endDateFilter.value && (record.captureTime || '').slice(0, 10) > endDateFilter.value) return false
+    const speciesLabels = record.detections.flatMap((detection) => [
+      detection.speciesPrediction?.label,
+      ...(detection.speciesCandidates ?? []).map((candidate) => candidate.label),
+    ]).filter(Boolean).join(' ')
+    const searchable = [
+      record.fileName,
+      record.filePath,
+      record.cameraId,
+      record.annotation?.taxonName,
+      record.annotation?.englishName,
+      record.annotation?.scientificName,
+      speciesLabels,
+    ].filter(Boolean).join(' ').toLowerCase()
+    return !searchText.value || searchable.includes(searchText.value)
+  }
+  const filteredRecords = computed(() => records.value.filter((record) => matchesReviewFilters(record)))
+  const siteBindingTargets = computed(() => records.value.filter((record) => matchesReviewFilters(record, false)))
   const currentRecord = computed(() => filteredRecords.value[currentIndex.value] ?? null)
   const speciesPredictions = computed(() => {
     if (form.category !== 'animal') return []
@@ -256,6 +270,10 @@ export function useReviewWorkspace({
   }
 
   async function importImages(files: File[]): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能导入或重新关联影像。')
+      return
+    }
     if (!currentProject.value || files.length === 0) return
     const validFiles = files.filter((file) => /\.(jpe?g)$/i.test(file.name) || file.type === 'image/jpeg')
     if (!validFiles.length) {
@@ -332,6 +350,50 @@ export function useReviewWorkspace({
     }
   }
 
+  async function reattachCurrentImage(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) return
+    if (busy.value) {
+      showError('推理队列运行期间不能重新关联影像。')
+      input.value = ''
+      return
+    }
+    const record = currentRecord.value
+    if (!record) {
+      input.value = ''
+      return
+    }
+    if (!/\.(?:jpe?g)$/i.test(file.name) && file.type !== 'image/jpeg') {
+      showError('请选择 JPG/JPEG 影像。')
+      input.value = ''
+      return
+    }
+
+    try {
+      let localFilePath: string | undefined
+      if (window.wildSiftDesktop) {
+        localFilePath = window.wildSiftDesktop.getPathForFile(file)
+        if (!localFilePath) throw new Error(`无法读取影像「${file.name}」的本机路径。`)
+      }
+      const updated: ImageRecord = {
+        ...record,
+        fileName: file.name,
+        filePath: file.webkitRelativePath || file.name,
+        localFilePath,
+      }
+      if (!await persistImages([updated])) return
+      localFiles.set(record.id, file)
+      records.value = records.value.map((item) => item.id === record.id ? updated : item)
+      fileVersion.value += 1
+      notify(`已将「${file.name}」重新关联到现有影像记录；原有标注和检测结果已保留。`)
+    } catch (error) {
+      showError(`重新关联影像失败：${messageOf(error)}`)
+    } finally {
+      input.value = ''
+    }
+  }
+
   function hasImageSource(record: ImageRecord): boolean {
     return localFiles.has(record.id) || Boolean(record.localFilePath && window.wildSiftDesktop)
   }
@@ -355,6 +417,11 @@ export function useReviewWorkspace({
   async function saveAnnotation(moveNext = false): Promise<void> {
     const record = currentRecord.value
     if (!record) return
+    const count = typeof form.count === 'number' ? form.count : undefined
+    if (count !== undefined && (!Number.isInteger(count) || count < 1)) {
+      showError('数量须为空或大于等于 1 的整数。')
+      return
+    }
     const previousIndex = currentIndex.value
     const nextRecordId = filteredRecords.value[previousIndex + 1]?.id
     const annotation: Annotation = {
@@ -364,22 +431,31 @@ export function useReviewWorkspace({
       taxonName: form.taxonName.trim() || undefined,
       englishName: form.englishName.trim() || undefined,
       scientificName: form.scientificName.trim() || undefined,
-      count: form.count || undefined,
+      count,
       individualId: form.individualId.trim() || undefined,
       notes: form.notes.trim() || undefined,
       annotatedBy: form.annotatedBy.trim() || '未填写',
       annotatedAt: new Date().toISOString(),
     }
-    const updated = {
-      ...record,
+    const updated = await persistImageUpdate(record.id, (latest) => ({
+      ...latest,
       captureTime: form.captureTime || undefined,
       cameraId: form.cameraId.trim() || undefined,
       siteId: form.siteId || undefined,
       annotation,
-      status: 'reviewed' as const,
-    }
-    if (!await persistImages([updated])) return
-    records.value = records.value.map((item) => item.id === record.id ? updated : item)
+      status: 'reviewed',
+    }))
+    if (!updated) return
+    records.value = records.value.map((item) => item.id === record.id
+      ? {
+          ...item,
+          captureTime: updated.captureTime,
+          cameraId: updated.cameraId,
+          siteId: updated.siteId,
+          annotation: updated.annotation,
+          status: 'reviewed',
+        }
+      : item)
     if (currentProject.value) {
       projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
     }
@@ -390,11 +466,20 @@ export function useReviewWorkspace({
   }
 
   async function bindSiteToAll(): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能批量修改位点。')
+      return
+    }
     if (!siteFilter.value) {
       showError('请先在位点筛选器中选择目标位点。')
       return
     }
-    const selected = filteredRecords.value
+    const selected = siteBindingTargets.value
+    if (!selected.length) {
+      notify('当前其他筛选条件下没有可绑定位点的影像。')
+      return
+    }
+    if (!window.confirm(`将位点「${siteFilter.value}」应用到 ${selected.length} 张影像？已有位点关联也会更新。`)) return
     const updated = selected.map((record) => ({ ...record, siteId: siteFilter.value }))
     if (!await persistImages(updated)) return
     records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
@@ -402,6 +487,10 @@ export function useReviewWorkspace({
   }
 
   async function batchMarkFalseTrigger(): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能批量修改标注。')
+      return
+    }
     const targets = filteredRecords.value
     if (!targets.length || !window.confirm(`将筛选出的 ${targets.length} 张影像批量标记为假触发并审核？`)) return
     const timestamp = new Date().toISOString()
@@ -425,6 +514,10 @@ export function useReviewWorkspace({
   }
 
   async function batchClearAnnotations(): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能批量修改标注。')
+      return
+    }
     const targets = filteredRecords.value.filter((record) => record.annotation)
     if (!targets.length || !window.confirm(`清除筛选结果中 ${targets.length} 张影像的标注？此操作无法撤销。`)) return
     const updated = targets.map((record) => ({
@@ -441,6 +534,10 @@ export function useReviewWorkspace({
   }
 
   async function batchEditNotes(): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能批量修改标注。')
+      return
+    }
     const targets = filteredRecords.value.filter((record) => record.annotation)
     if (!targets.length) return
     const notes = window.prompt(`为筛选结果中的 ${targets.length} 条已标注影像设置备注：`, '')
@@ -500,13 +597,23 @@ export function useReviewWorkspace({
           const confidence = speciesNetConfidence(item)
           return confidence !== undefined && Number.isFinite(confidence) && confidence >= confidenceThreshold
         })
-        const updated: ImageRecord = { ...record, detections, status: 'detected' }
-        if (!await persistImages([updated])) {
+        const updated = await persistImageUpdate(record.id, (latest) => ({
+          ...latest,
+          detections,
+          status: latest.annotation?.verified ? 'reviewed' : 'detected',
+        }))
+        if (!updated) {
           failedDetectionIds.value.push(record.id)
           detectionProgress.value += 1
           continue
         }
-        records.value = records.value.map((item) => item.id === record.id ? updated : item)
+        records.value = records.value.map((item) => item.id === record.id
+          ? {
+              ...item,
+              detections: updated.detections,
+              status: item.annotation?.verified ? 'reviewed' : updated.status,
+            }
+          : item)
       } catch (error) {
         failedDetectionIds.value.push(record.id)
         if (failedDetectionIds.value.length === 1) showError(`推理失败：${messageOf(error)}`)
@@ -625,7 +732,7 @@ export function useReviewWorkspace({
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    if (view.value !== 'review' || showProjectForm.value || isEditingTarget(event.target)) return
+    if (busy.value || view.value !== 'review' || showProjectForm.value || isEditingTarget(event.target)) return
     if (event.code === 'Space') {
       event.preventDefault()
       void saveAnnotation(true)
@@ -684,6 +791,20 @@ export function useReviewWorkspace({
     return `${Math.round(value * 100)}%`
   }
 
+  async function persistImageUpdate(
+    imageId: string,
+    update: (record: ImageRecord) => ImageRecord,
+  ): Promise<ImageRecord | undefined> {
+    try {
+      const updated = await updateStoredImageRecord(imageId, update)
+      if (!updated) showError('本地影像记录已不存在，无法保存。')
+      return updated
+    } catch (error) {
+      showError(`本地影像元数据保存失败：${messageOf(error)}`)
+      return undefined
+    }
+  }
+
   async function checkDesktopDetectorUrl(): Promise<void> {
     if (!window.wildSiftDesktop) return
     try {
@@ -737,6 +858,8 @@ export function useReviewWorkspace({
     resetReviewState,
     reviewedRecords,
     runDetection,
+    reattachCurrentImage,
+    reattachInput,
     saveAnnotation,
     siteFilter,
     speciesConfidenceThreshold,

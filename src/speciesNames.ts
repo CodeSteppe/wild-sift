@@ -1,6 +1,7 @@
+import speciesNameCatalog from './data/species-name-catalog.json'
 import type { SpeciesPrediction } from './types'
 
-const CHINESE_NAMES_BY_SCIENTIFIC_NAME: Record<string, string> = {
+const CURATED_CHINESE_NAMES_BY_SCIENTIFIC_NAME: Record<string, string> = {
   'ailurus fulgens': '小熊猫',
   'ailuropoda melanoleuca': '大熊猫',
   'capricornis milneedwardsii': '中华鬣羚',
@@ -13,6 +14,20 @@ const CHINESE_NAMES_BY_SCIENTIFIC_NAME: Record<string, string> = {
   'prionailurus bengalensis': '豹猫',
   'procyon lotor': '浣熊',
   'sus scrofa': '野猪',
+}
+
+function normalizeSpeciesName(value: string): string {
+  return value.trim().replaceAll('_', ' ').replace(/\s+/g, ' ').toLowerCase()
+}
+
+const CHINESE_NAMES_BY_SCIENTIFIC_NAME: Record<string, string> = {
+  ...Object.fromEntries(
+    speciesNameCatalog.names.map((entry) => [
+      normalizeSpeciesName(entry.scientificName),
+      entry.nameZh,
+    ]),
+  ),
+  ...CURATED_CHINESE_NAMES_BY_SCIENTIFIC_NAME,
 }
 
 const CHINESE_NAMES_BY_ENGLISH_NAME: Record<string, string> = {
@@ -28,17 +43,34 @@ const CHINESE_NAMES_BY_ENGLISH_NAME: Record<string, string> = {
   'virginia opossum': '北美负鼠',
 }
 
+export const speciesNameCatalogInfo = {
+  attribution: speciesNameCatalog.attribution,
+  count: speciesNameCatalog.names.length,
+  doi: speciesNameCatalog.doi,
+  license: speciesNameCatalog.license,
+  release: `${speciesNameCatalog.version} (${speciesNameCatalog.release})`,
+}
+
+export function chineseSpeciesNameOptions(): string[] {
+  return [...new Set([
+    ...Object.values(CHINESE_NAMES_BY_SCIENTIFIC_NAME),
+    ...Object.values(CHINESE_NAMES_BY_ENGLISH_NAME),
+  ])].sort((a, b) => a.localeCompare(b, 'zh-CN'))
+}
+
 export function chineseSpeciesName(
   prediction: SpeciesPrediction | null | undefined,
 ): string | undefined {
   if (!prediction) return undefined
 
-  const scientificName = prediction.scientificName?.trim().toLowerCase()
+  const scientificName = prediction.scientificName
+    ? normalizeSpeciesName(prediction.scientificName)
+    : undefined
   if (scientificName && CHINESE_NAMES_BY_SCIENTIFIC_NAME[scientificName]) {
     return CHINESE_NAMES_BY_SCIENTIFIC_NAME[scientificName]
   }
 
-  const englishName = prediction.label.trim().replaceAll('_', ' ').toLowerCase()
+  const englishName = normalizeSpeciesName(prediction.label)
   return CHINESE_NAMES_BY_ENGLISH_NAME[englishName]
 }
 
@@ -46,7 +78,7 @@ export function englishSpeciesName(
   prediction: SpeciesPrediction | null | undefined,
 ): string {
   if (!prediction) return ''
-  const englishName = prediction.label.trim()
+  const englishName = prediction.label.trim().replaceAll('_', ' ').replace(/\s+/g, ' ')
   return englishName.slice(0, 1).toUpperCase() + englishName.slice(1)
 }
 

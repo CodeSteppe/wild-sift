@@ -134,7 +134,7 @@ function isAnnotation(value: unknown): value is Annotation {
   if (!isObjectRecord(value)) return false
   const count = value.count
   const validCount = count === undefined
-    || (typeof count === 'number' && Number.isFinite(count) && count >= 0)
+    || (typeof count === 'number' && Number.isInteger(count) && count >= 1)
   return typeof value.verified === 'boolean'
     && typeof value.isFalseTrigger === 'boolean'
     && isAnnotationCategory(value.category)

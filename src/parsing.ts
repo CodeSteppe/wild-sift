@@ -123,22 +123,44 @@ export function parseSitesCsv(text: string): Site[] {
   if ([idIndex, lonIndex, latIndex].some((index) => index < 0)) {
     throw new Error('位点清单须包含位点 ID、经度、纬度列。')
   }
-  return rows.slice(1).flatMap((row, index) => {
+  const sites: Site[] = []
+  const errors: string[] = []
+  const siteIds = new Set<string>()
+  rows.slice(1).forEach((row, index) => {
     const cells = row.map((cell) => cell.trim())
-    const lon = Number(cells[lonIndex])
-    const lat = Number(cells[latIndex])
-    const siteId = cells[idIndex]
-    if (!siteId || !Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) return []
-    return [{
+    const rowNumber = index + 2
+    const siteId = cells[idIndex] ?? ''
+    const longitude = cells[lonIndex] ?? ''
+    const latitude = cells[latIndex] ?? ''
+    const lon = longitude ? Number(longitude) : Number.NaN
+    const lat = latitude ? Number(latitude) : Number.NaN
+    const errorCount = errors.length
+
+    if (!siteId) errors.push(`第 ${rowNumber} 条记录：位点 ID 不能为空。`)
+    else if (siteIds.has(siteId)) errors.push(`第 ${rowNumber} 条记录：位点 ID「${siteId}」重复。`)
+    else siteIds.add(siteId)
+    if (!longitude) errors.push(`第 ${rowNumber} 条记录：经度不能为空。`)
+    else if (!Number.isFinite(lon) || Math.abs(lon) > 180) {
+      errors.push(`第 ${rowNumber} 条记录：经度「${longitude}」无效，范围须为 -180 至 180。`)
+    }
+    if (!latitude) errors.push(`第 ${rowNumber} 条记录：纬度不能为空。`)
+    else if (!Number.isFinite(lat) || Math.abs(lat) > 90) {
+      errors.push(`第 ${rowNumber} 条记录：纬度「${latitude}」无效，范围须为 -90 至 90。`)
+    }
+    if (errors.length !== errorCount) return
+
+    sites.push({
       siteId,
-      siteName: cells[nameIndex] || siteId || `位点 ${index + 1}`,
+      siteName: cells[nameIndex] || siteId,
       lon,
       lat,
       habitat: cells[habitatIndex] || undefined,
       deploymentStart: cells[startIndex] || undefined,
       deploymentEnd: cells[endIndex] || undefined,
-    }]
+    })
   })
+  if (errors.length) throw new Error(`位点清单存在错误，未导入任何位点：\n${errors.join('\n')}`)
+  return sites
 }
 
 export function makeImageRecord(fileName: string, projectId: string, relativePath?: string): ImageRecord {

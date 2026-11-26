@@ -35,4 +35,25 @@ describe('parseSitesCsv', () => {
   it('rejects an unterminated quoted field', () => {
     expect(() => parseSitesCsv('siteId,lon,lat\n"S1,104.1,30.7')).toThrow('未闭合的引号')
   })
+
+  it('rejects blank coordinates instead of treating them as zero', () => {
+    expect(() => parseSitesCsv('siteId,lon,lat\nS1,,30.7'))
+      .toThrow('第 2 条记录：经度不能为空')
+  })
+
+  it('rejects duplicate site IDs with a row number', () => {
+    expect(() => parseSitesCsv([
+      'siteId,lon,lat',
+      'S1,104.1,30.7',
+      'S1,104.2,30.8',
+    ].join('\n'))).toThrow('第 3 条记录：位点 ID「S1」重复')
+  })
+
+  it('rejects invalid rows without partially importing valid sites', () => {
+    expect(() => parseSitesCsv([
+      'siteId,lon,lat',
+      'S1,104.1,30.7',
+      'S2,181,30.8',
+    ].join('\n'))).toThrow('未导入任何位点')
+  })
 })

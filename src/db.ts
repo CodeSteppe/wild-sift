@@ -51,6 +51,38 @@ export async function listImages(projectId: string): Promise<ImageRecord[]> {
   return images.sort((a, b) => (a.captureTime || a.importedAt).localeCompare(b.captureTime || b.importedAt) || a.fileName.localeCompare(b.fileName))
 }
 
+export async function countProjectImages(projectId: string): Promise<{ images: number; reviewed: number }> {
+  const db = await database
+  const images = await db.countFromIndex('images', 'by-project', projectId)
+  const tx = db.transaction('images', 'readonly')
+  const index = tx.store.index('by-project')
+  let reviewed = 0
+  let cursor = await index.openCursor(projectId)
+  while (cursor) {
+    if (cursor.value.annotation?.verified) reviewed += 1
+    cursor = await cursor.continue()
+  }
+  await tx.done
+  return { images, reviewed }
+}
+
+export async function updateImageRecord(
+  imageId: string,
+  update: (record: ImageRecord) => ImageRecord,
+): Promise<ImageRecord | undefined> {
+  const db = await database
+  const tx = db.transaction('images', 'readwrite')
+  const store = tx.objectStore('images')
+  const current = await store.get(imageId)
+  if (!current) {
+    await tx.done
+    return undefined
+  }
+  const updated = update(current)
+  await Promise.all([store.put(serializable(updated)), tx.done])
+  return updated
+}
+
 export async function deleteProject(projectId: string): Promise<void> {
   await deleteProjects([projectId])
 }

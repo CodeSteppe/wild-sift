@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { saveImages, saveProject } from './db'
 import { messageOf } from './errorMessage'
 import { findQualityIssues } from './quality'
-import { bilingualSpeciesName } from './speciesNames'
+import { bilingualSpeciesName, chineseSpeciesNameOptions } from './speciesNames'
 import { DEFAULT_MAP_MAX_ZOOM, useOfflineMap } from './composables/useOfflineMap'
 import { useProjectActions } from './composables/useProjectActions'
 import { useReviewWorkspace } from './composables/useReviewWorkspace'
@@ -25,6 +25,7 @@ const modalSiteFileInput = ref<HTMLInputElement | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
 const mapFileInput = ref<HTMLInputElement | null>(null)
 const selectedSite = ref('')
+const knownSpeciesNames = chineseSpeciesNameOptions()
 const projectForm = reactive<ProjectFormState>({
   name: '',
   lead: '',
@@ -117,6 +118,8 @@ const {
   imageCanvasElement,
   imageInput,
   imageUnavailableHint,
+  reattachCurrentImage,
+  reattachInput,
   onFilesDropped,
   onFilesSelected,
   pendingRecords,
@@ -142,6 +145,7 @@ const projectActions = useProjectActions({
   currentProject,
   records,
   projectStats,
+  busy,
   loading,
   view,
   showProjectForm,
@@ -449,8 +453,8 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
           <div class="review-topline">
             <div><div class="eyebrow"><span class="eyebrow-dot"></span> REVIEW WORKSPACE</div><h1>影像审核 <span class="heading-count">{{ filteredRecords.length }}</span></h1></div>
             <div class="review-tools">
-              <button class="button button-outline button-small" @click="imageInput?.click()">＋ 添加影像</button>
-              <button class="button button-outline button-small" @click="directoryInput?.click()">▤ 选择文件夹</button>
+              <button class="button button-outline button-small" :disabled="busy" @click="imageInput?.click()">＋ 添加影像</button>
+              <button class="button button-outline button-small" :disabled="busy" @click="directoryInput?.click()">▤ 选择文件夹</button>
               <button class="button button-dark button-small" :disabled="!filteredRecords.length || busy" @click="runDetection(filteredRecords.filter(record => !record.annotation?.verified))">▷ 批量运行检测</button>
             </div>
           </div>
@@ -464,24 +468,25 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <select v-model="speciesFilter" aria-label="物种筛选"><option value="">全部物种</option><option v-for="species in speciesOptions" :key="species" :value="species">{{ species }}</option></select>
             <label class="date-filter"><span>从</span><input v-model="startDateFilter" aria-label="开始日期筛选" type="date" /></label>
             <label class="date-filter"><span>至</span><input v-model="endDateFilter" aria-label="结束日期筛选" type="date" /></label>
-            <button v-if="siteFilter" class="text-button bind-button" @click="bindSiteToAll">将位点应用到筛选影像</button>
-            <button v-if="filteredRecords.length" class="text-button bind-button" @click="batchMarkFalseTrigger">批量标记空拍</button>
-            <button v-if="filteredRecords.some(record => record.annotation)" class="text-button bind-button" @click="batchEditNotes">批量修改备注</button>
-            <button v-if="filteredRecords.some(record => record.annotation)" class="text-button danger-text bind-button" @click="batchClearAnnotations">清除筛选标注</button>
+            <button v-if="siteFilter" class="text-button bind-button" :disabled="busy" title="应用到匹配其他筛选条件的影像，位点筛选器本身作为目标位点" @click="bindSiteToAll">将目标位点应用到筛选影像</button>
+            <button v-if="filteredRecords.length" class="text-button bind-button" :disabled="busy" @click="batchMarkFalseTrigger">批量标记空拍</button>
+            <button v-if="filteredRecords.some(record => record.annotation)" class="text-button bind-button" :disabled="busy" @click="batchEditNotes">批量修改备注</button>
+            <button v-if="filteredRecords.some(record => record.annotation)" class="text-button danger-text bind-button" :disabled="busy" @click="batchClearAnnotations">清除筛选标注</button>
           </div>
 
           <div v-if="busy" class="detection-progress">
-            <div><span>检测队列</span><b>{{ detectionProgress }} / {{ detectionTotal }}</b></div><div class="progress-track"><span :style="{ width: detectionTotal ? `${detectionProgress / detectionTotal * 100}%` : '0%' }"></span></div>
+            <div><span>检测队列 · 运行期间标注只读</span><b>{{ detectionProgress }} / {{ detectionTotal }}</b></div><div class="progress-track"><span :style="{ width: detectionTotal ? `${detectionProgress / detectionTotal * 100}%` : '0%' }"></span></div>
             <button @click="detectionPaused = !detectionPaused">{{ detectionPaused ? '继续' : '暂停' }}</button><button @click="detectionCancelled = true">取消</button>
           </div>
           <div v-if="failedDetectionIds.length && !busy" class="failed-banner"><span>{{ failedDetectionIds.length }} 张影像推理失败</span><button @click="runDetection(records.filter(record => failedDetectionIds.includes(record.id)))">重试失败项</button></div>
 
+          <input ref="reattachInput" class="visually-hidden" type="file" accept=".jpg,.jpeg,image/jpeg" @change="reattachCurrentImage" />
           <div v-if="currentRecord" class="review-layout">
             <section class="image-stage">
               <div class="stage-topbar"><div><span class="stage-live-dot"></span>{{ currentRecord.cameraId || '相机未识别' }}<span class="stage-divider">/</span>{{ currentRecord.siteId || '位点未绑定' }}</div><div><span>{{ currentIndex + 1 }} <i>/</i> {{ filteredRecords.length }}</span><button title="上一张" :disabled="currentIndex === 0" @click="goToPrevious">←</button><button title="下一张" :disabled="currentIndex >= filteredRecords.length - 1" @click="goToNext">→</button><button class="delete-image-button" title="删除当前影像记录；不会删除原始文件" :disabled="busy" @click="deleteCurrentImage">删除影像</button></div></div>
               <div ref="imageCanvasElement" class="image-canvas">
                 <img v-if="currentFileUrl" :src="currentFileUrl" :alt="currentRecord.fileName" @load="updateImageAspectRatio" />
-                <div v-else class="image-placeholder"><div class="placeholder-landscape"><span class="placeholder-moon"></span><span class="placeholder-hill"></span><span class="placeholder-hill second-hill"></span><span class="placeholder-tree">♠</span><span class="placeholder-animal">⌁</span></div><div class="placeholder-caption"><span>影像预览不可用</span><small>{{ imageUnavailableHint(currentRecord) }}</small><div class="placeholder-actions"><button :disabled="busy" @click.stop="imageInput?.click()">重新选择影像</button><button :disabled="busy" @click.stop="directoryInput?.click()">重新选择文件夹</button></div></div></div>
+                <div v-else class="image-placeholder"><div class="placeholder-landscape"><span class="placeholder-moon"></span><span class="placeholder-hill"></span><span class="placeholder-hill second-hill"></span><span class="placeholder-tree">♠</span><span class="placeholder-animal">⌁</span></div><div class="placeholder-caption"><span>影像预览不可用</span><small>{{ imageUnavailableHint(currentRecord) }}</small><div class="placeholder-actions"><button :disabled="busy" @click.stop="reattachInput?.click()">关联到此记录</button><button :disabled="busy" @click.stop="imageInput?.click()">重新选择影像</button><button :disabled="busy" @click.stop="directoryInput?.click()">重新选择文件夹</button></div></div></div>
                 <svg v-if="currentFileUrl && currentImageAspectRatio && currentRecord.detections.length" class="detection-overlay" :viewBox="`0 0 ${detectionOverlayWidth} ${detectionOverlayHeight}`" preserveAspectRatio="xMidYMid meet">
                   <g v-for="(detection, index) in visibleDetections" :key="index">
                     <rect :x="detection.bbox[0] * detectionOverlayWidth" :y="detection.bbox[1] * detectionOverlayHeight" :width="(detection.bbox[2] - detection.bbox[0]) * detectionOverlayWidth" :height="(detection.bbox[3] - detection.bbox[1]) * detectionOverlayHeight" fill="none" stroke="#a8e1ae" stroke-width="2" />
@@ -497,7 +502,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
 
             <aside class="annotation-panel">
               <div class="annotation-panel-header"><div><div class="eyebrow muted-eyebrow">ANNOTATION</div><h2>审核与标注</h2></div><span :class="['record-status', currentRecord.annotation?.verified ? 'status-reviewed' : 'status-pending']">{{ currentRecord.annotation?.verified ? '已审核' : '待审核' }}</span></div>
-              <div class="panel-scroll">
+              <div class="panel-scroll" :inert="busy">
                 <div class="form-section"><label class="field-label">判定结果 <span>必填</span></label>
                   <div class="category-grid">
                     <button :class="{ selected: form.category === 'animal' }" @click="form.category = 'animal'"><span>♧</span>动物 <kbd>A</kbd></button>
@@ -509,12 +514,12 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                 <div v-if="form.category === 'animal'" class="form-section species-section">
                   <label class="field-label" for="taxon-name">中文俗名 <span>可选</span></label>
                   <input id="taxon-name" v-model="form.taxonName" list="species-list" placeholder="输入中文名" />
-                  <datalist id="species-list"><option value="豹猫"></option><option value="赤麂"></option><option value="野猪"></option><option value="中华鬣羚"></option><option value="小熊猫"></option><option value="藏酋猴"></option></datalist>
+                  <datalist id="species-list"><option v-for="name in knownSpeciesNames" :key="name" :value="name"></option></datalist>
                   <label class="field-label" for="english-name">英文俗名 <span>可选</span></label>
                   <input id="english-name" v-model="form.englishName" placeholder="如 Virginia opossum" />
                   <label class="field-label" for="scientific-name">学名 <span>可选</span></label>
                   <input id="scientific-name" v-model="form.scientificName" class="field-secondary" placeholder="如 Didelphis virginiana" />
-                  <div class="field-pair"><label><span>数量</span><input v-model.number="form.count" type="number" min="1" /></label><label><span>个体标记</span><input v-model="form.individualId" placeholder="如 豹猫 #01" /></label></div>
+                  <div class="field-pair"><label><span>数量</span><input v-model.number="form.count" type="number" min="1" step="1" /></label><label><span>个体标记</span><input v-model="form.individualId" placeholder="如 豹猫 #01" /></label></div>
                 </div>
                 <div class="form-section"><label class="field-label">相机与时间 <span>可手动修正</span></label><div class="metadata-edit"><input v-model="form.cameraId" aria-label="相机编号" placeholder="相机编号" /><input v-model="form.captureTime" aria-label="拍摄时间" type="datetime-local" step="1" /></div></div>
                 <div class="form-section"><label class="field-label" for="site-select">调查位点 <span>可选</span></label><select id="site-select" v-model="form.siteId"><option value="">选择一个位点</option><option v-for="site in currentProject.sites" :key="site.siteId" :value="site.siteId">{{ site.siteName }} · {{ site.siteId }}</option></select><small v-if="!currentProject.sites.length" class="field-hint">可在项目概览导入位点 CSV 清单。</small></div>
@@ -540,7 +545,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                   <div class="detector-config"><input v-model="detectorUrl" aria-label="推理服务地址" /><button @click="checkDetector">测试连接</button></div>
                 </div>
               </div>
-              <div class="annotation-actions"><button class="button button-primary action-save" @click="saveAnnotation(true)">保存并下一张 <kbd>Space</kbd></button><button class="button button-outline action-save-later" @click="saveAnnotation()">保存 <kbd>S</kbd></button></div>
+              <div class="annotation-actions"><button class="button button-primary action-save" :disabled="busy" @click="saveAnnotation(true)">保存并下一张 <kbd>Space</kbd></button><button class="button button-outline action-save-later" :disabled="busy" @click="saveAnnotation()">保存 <kbd>S</kbd></button></div>
             </aside>
           </div>
           <div v-else class="review-empty"><div class="empty-illustration small-illustration"><div class="sun"></div><div class="hill hill-back"></div><div class="hill hill-front"></div><div class="camera-illustration">⌖</div></div><h2>{{ records.length ? '没有符合条件的影像' : '还没有导入影像' }}</h2><p>{{ records.length ? '调整筛选条件，或导入更多影像。' : '选择 JPG/JPEG 影像或整个文件夹，开始整理调查资料。' }}</p><div><button class="button button-primary" @click="imageInput?.click()">选择影像</button><button class="button button-outline" @click="directoryInput?.click()">选择文件夹</button></div></div>

@@ -1,6 +1,14 @@
 # TODO
 
-- [ ] Review and safely upgrade vulnerable development/build dependencies; `npm audit fix` currently proposes breaking changes.
-- [x] Add CI workflows for unit, E2E, Python, and target-OS package builds.
-- [x] Configure macOS notarization and Windows code signing for public releases; provide signing credentials through the release environment.
-- [ ] Evaluate reducing installer size by separating optional model assets and improving renderer chunking.
+## 未完成
+
+- [ ] 安全升级存在已知漏洞的开发和构建依赖。`npm audit` 报告了 8 项由传递依赖引入的 `minimatch` 中危问题；目前修复建议要求使用 `--force`，并会破坏性升级 `vue-tsc`。修改锁文件前先验证兼容性。
+- [ ] 缩减渲染器和安装包体积。构建产物包含约 1,115 KB 的 MapLibre 分块和约 520 KB 的 worker；1024 px 应用 PNG 约 932 KB，打包的 PMTiles / 模型资源约为 84 MB / 488 MB。评估资源压缩、分段 / 延迟加载，以及地图或模型资源的可选打包。
+- [ ] 提升大型项目的审核性能。项目概览统计已不再加载所有记录，但打开项目时仍会加载并排序全部影像。评估增量加载和虚拟化审核界面。
+- [ ] 处理 Python 依赖弃用警告。检测服务启动时会提示 `yolov5` 使用了 `pkg_resources`；后端测试会提示 Starlette `TestClient` 与 `httpx` 的集成方式已弃用。升级到兼容依赖并保留 CI 验证。
+
+## 已完成
+
+- [x] 添加单元测试、E2E、Python 后端测试和目标操作系统安装包构建的 CI 工作流。
+- [x] 配置 macOS 公证和 Windows 公共发行版代码签名；通过发行环境提供签名凭据。
+- [x] 扩大离线物种名称覆盖范围：加入 Tropicals 2026 v2.0.0 中与 SpeciesNet 物种表匹配的 1,025 个权威来源中文名，提供本地可搜索候选及可校验的更新脚本；排除规则构造、暂定音译和未评估名称。

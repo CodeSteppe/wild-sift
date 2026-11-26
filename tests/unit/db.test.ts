@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { deleteProjects, importProject, listImages, listProjects } from '../../src/db'
+import {
+  countProjectImages,
+  deleteProjects,
+  importProject,
+  listImages,
+  listProjects,
+  updateImageRecord,
+} from '../../src/db'
 import type { ImageRecord, Project } from '../../src/types'
 
 function makeProject(id: string): Project {
@@ -66,5 +73,61 @@ describe('importProject', () => {
     expect(await listImages(first.id)).toEqual([])
     expect(await listImages(second.id)).toEqual([])
     expect((await listImages(keep.id)).map((image) => image.id)).toEqual(['batch-image-keep'])
+  })
+
+  it('counts project and reviewed images without loading image records', async () => {
+    const project = makeProject('count-project')
+    await importProject(project, [
+      makeImage('count-pending', project.id),
+      {
+        ...makeImage('count-reviewed', project.id),
+        annotation: {
+          verified: true,
+          isFalseTrigger: false,
+          category: 'animal',
+          annotatedBy: 'Reviewer',
+          annotatedAt: '2025-07-12T08:00:00Z',
+        },
+        status: 'reviewed',
+      },
+    ])
+
+    await expect(countProjectImages(project.id)).resolves.toEqual({ images: 2, reviewed: 1 })
+  })
+
+  it('merges concurrent detection and annotation updates against the latest record', async () => {
+    const project = makeProject('race-project')
+    await importProject(project, [makeImage('race-image', project.id)])
+    const detection: ImageRecord['detections'][number] = {
+      bbox: [0.1, 0.2, 0.8, 0.9],
+      category: 'animal',
+      speciesNetConfidence: 0.9,
+    }
+    const annotation: NonNullable<ImageRecord['annotation']> = {
+      verified: true,
+      isFalseTrigger: false,
+      category: 'animal',
+      taxonName: '雪豹',
+      annotatedBy: 'Reviewer',
+      annotatedAt: '2025-07-12T08:00:00Z',
+    }
+
+    await Promise.all([
+      updateImageRecord('race-image', (record) => ({
+        ...record,
+        detections: [detection],
+        status: 'detected',
+      })),
+      updateImageRecord('race-image', (record) => ({
+        ...record,
+        annotation,
+        status: 'reviewed',
+      })),
+    ])
+
+    const saved = (await listImages(project.id))[0]
+    expect(saved?.detections).toEqual([detection])
+    expect(saved?.annotation).toEqual(annotation)
+    expect(saved?.status).toBe('reviewed')
   })
 })
