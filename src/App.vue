@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { saveImages, saveProject } from './db'
 import { messageOf } from './errorMessage'
 import { findQualityIssues } from './quality'
-import { bilingualSpeciesName } from './speciesNames'
+import { bilingualSpeciesName, chineseSpeciesName } from './speciesNames'
 import { isImageReviewed } from './observationState'
 import { DEFAULT_MAP_MAX_ZOOM, useOfflineMap } from './composables/useOfflineMap'
 import { useProjectActions } from './composables/useProjectActions'
@@ -281,7 +281,9 @@ function reviewListSummary(record: ImageRecord): string {
         || annotation.scientificName
         || (annotation.category === 'person' ? '人员' : annotation.category === 'vehicle' ? '车辆' : '动物')
     }
-    return detection.speciesPrediction?.label
+    return detection.speciesPrediction
+      ? chineseSpeciesName(detection.speciesPrediction) || detection.speciesPrediction.label
+      : undefined
   }).filter((label): label is string => Boolean(label))
   return labels.length
     ? labels.join(' · ')

@@ -77,16 +77,16 @@ Camtrap DP 1.0.2 要求布设、媒体及观察表包含若干必填字段。若
 
 ## 本地推理服务
 
-推理服务只绑定本地接口，单张 JPEG 在内存中处理，不写入文件。[SpeciesNet](https://github.com/google/cameratrapai) 使用 MegaDetector 检测动物、人员和车辆，再为动物检测框提供物种分类建议；预测结果会保存为未审核的模型建议，不会自动变成已确认标注。审核界面使用内置离线对照表同时显示中文名和 SpeciesNet 英文名；点击填入后，中文俗名、英文俗名和学名会分别保存。未收录的名称保留英文，中文名需人工补充，不会自动机翻。Excel 台账分别导出中文名、英文名和学名；Camtrap DP / DwC-A 没有单独的英文俗名字段，英文名会随备注导出。默认模型覆盖 2,000 多个物种及更高分类层级，但具体照片可能只能识别到较高分类，结果需要人工核验。
+推理服务只绑定本地接口，单张 JPEG 在内存中处理，不写入文件。[SpeciesNet](https://github.com/google/cameratrapai) 使用 MegaDetector 检测动物、人员和车辆，再为动物检测框提供物种分类建议；预测结果会保存为未审核的模型建议，不会自动变成已确认标注。审核界面使用内置离线对照表显示中文名和 SpeciesNet 英文名；点击填入后，中文俗名、英文俗名和学名会分别保存。词库尚未覆盖的名称保留英文。Excel 台账分别导出中文名、英文名和学名；Camtrap DP / DwC-A 没有单独的英文俗名字段，英文名会随备注导出。默认模型覆盖 2,000 多个物种及更高分类层级，但具体照片可能只能识别到较高分类，结果需要人工核验。
 
-内置离线中文名词库使用 Tropicals Editors 的 [Tropicals Datasets: Species Checklist 2026 Edition v2.0.0](https://doi.org/10.5281/zenodo.20377811)，遵循 CC BY 4.0；应用内会显示数据来源和署名。当前版本从 2026-10-02 数据快照中筛选接受状态的 Animalia 物种，并与 SpeciesNet v4.0.3a 的物种分类表匹配，只收录 `authoritative` 来源等级的中文名；规则构造、暂定音译和未评估名称均排除，不会自动翻译。匹配到的 1,025 个名称可在中文俗名输入框中搜索，未收录名称仍可人工填写。重新生成此子集时，先下载并核验数据快照，再运行：
+物种中文名优先使用 Tropicals Editors 的 [Tropicals Datasets: Species Checklist 2026 Edition v2.0.0](https://doi.org/10.5281/zenodo.20377811) 中 `authoritative` 等级的名称；来源为 CC BY 4.0。为扩展 SpeciesNet 覆盖，词库还包含 Wikidata 中文标签 / 俗名（CC0）、中文维基百科标题（CC BY-SA 4.0）、iNaturalist Taxonomy 中文俗名（经 Catalogue of Life 发布，CC BY 4.0）、IOC World Bird List v15.2 多语言中文名（CC BY 3.0）、GBIF Backbone 中文俗名（CC BY 4.0），以及 Tropicals 标记为 `aligned`、`provisional` 或 `unassessed` 的中文俗名。词库现覆盖全部 2,064 个 SpeciesNet v4.0.3a 物种学名；其中 64 个没有查到可靠的已发表中文名，暂从 SpeciesNet 自带的英文标签生成了机译名，并逐条标记 `nameType: "machine-translated"`、`confidence: "provisional"`。这些临时译名不是已验证的通行俗名或权威名；`coverage.provisionalMachineTranslations` 记录其数量，`coverage.complete` 仅表示每个物种都有可显示的名称。
 
 ```sh
 curl --fail --location --output /tmp/species.csv.gz https://cdn.tropicals.cn/datasets/2026-10-02/species.csv.gz
-python3 scripts/build_species_name_catalog.py --species-csv /tmp/species.csv.gz
+python3 scripts/build_species_name_catalog.py --species-csv /tmp/species.csv.gz --allow-incomplete
 ```
 
-生成脚本校验快照 SHA-256，并从本地 SpeciesNet `taxonomy_release` 筛选对应物种。升级数据集或 SpeciesNet 版本时，应先复核授权、版本、校验和及分类表路径，再更新脚本元数据并重新生成词库。
+词库生成脚本校验 Tropicals 快照 SHA-256，并合并 `src/data/species-name-supplement.json` 中有来源记录的补充名。默认生成要求完整覆盖当前 SpeciesNet 分类表；仅在补充数据尚未齐备时使用 `--allow-incomplete`。升级数据集或 SpeciesNet 版本时，应复核各来源授权、版本、校验和及分类表路径，再重新生成词库。
 
 判定为动物时，审核区使用 SpeciesNet 综合置信度阈值控制综合建议和检测框显示。如果综合分类回退到属或科等较高层级，也会显示分类器的原始细粒度物种候选；候选分数未经层级合并，不能与综合置信度直接比较，只供人工核验和选择。包含此类候选的检测会保留以供审核，但不会自动变成已确认标注。判定为人员、车辆等时，仍保留检测框，并在框上显示 MegaDetector 的检测置信度；此时不显示 SpeciesNet 物种建议或阈值。
 

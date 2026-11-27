@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.build_species_name_catalog import build_species_name_entries
+from scripts.build_species_name_catalog import build_catalog, build_species_name_entries
 
 
 FIELDS = [
@@ -115,6 +115,85 @@ class SpeciesNameCatalogTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Conflicting authoritative Chinese names"):
                 build_species_name_entries(species_csv, taxonomy_file)
 
+    def test_build_catalog_merges_cited_supplements_and_requires_full_taxonomy_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            species_csv = root / "species.csv.gz"
+            taxonomy_file = root / "taxonomy.txt"
+            supplement_file = root / "supplement.json"
+            taxonomy_file.write_text(
+                "id;;;;Panthera;leo;lion\n"
+                "id;;;;Vulpes;vulpes;red fox\n",
+                encoding="utf-8",
+            )
+            write_species_csv(species_csv, [{
+                "kingdom": "Animalia",
+                "taxonRank": "species",
+                "taxonomicStatus": "accepted",
+                "scientificName": "Panthera leo",
+                "name_zh": "狮",
+                "cn_name_source": "sp2000_2026",
+                "cn_name_confidence": "authoritative",
+            }])
+            supplement_file.write_text(
+                '{"sources":[{"id":"wikidata","license":"CC0"},'
+                '{"id":"speciesnet-english-label-machine-translation"}],"names":['
+                '{"scientificName":"Panthera leo","nameZh":"狮子","source":"wikidata","sourceId":"Q140"},'
+                '{"scientificName":"Vulpes vulpes","nameZh":"赤狐",'
+                '"source":"speciesnet-english-label-machine-translation",'
+                '"nameType":"machine-translated","confidence":"provisional"}'
+                ']}',
+                encoding="utf-8",
+            )
+
+            catalog = build_catalog(species_csv, taxonomy_file, supplement_file)
+
+        self.assertEqual(
+            [(entry["scientificName"], entry["nameZh"], entry["source"]) for entry in catalog["names"]],
+            [
+                ("Panthera leo", "狮", "sp2000_2026"),
+                ("Vulpes vulpes", "赤狐", "speciesnet-english-label-machine-translation"),
+            ],
+        )
+        self.assertIn({"id": "wikidata", "license": "CC0"}, catalog["sources"])
+        self.assertEqual(catalog["coverage"]["provisionalMachineTranslations"], 1)
+        translated_entry = next(
+            entry for entry in catalog["names"] if entry["scientificName"] == "Vulpes vulpes"
+        )
+        self.assertEqual(translated_entry["nameType"], "machine-translated")
+        self.assertEqual(translated_entry["confidence"], "provisional")
+
+    def test_build_catalog_rejects_incomplete_taxonomy_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            species_csv = root / "species.csv.gz"
+            taxonomy_file = root / "taxonomy.txt"
+            supplement_file = root / "supplement.json"
+            taxonomy_file.write_text(
+                "id;;;;Panthera;leo;lion\n"
+                "id;;;;Vulpes;vulpes;red fox\n",
+                encoding="utf-8",
+            )
+            write_species_csv(species_csv, [{
+                "kingdom": "Animalia",
+                "taxonRank": "species",
+                "taxonomicStatus": "accepted",
+                "scientificName": "Panthera leo",
+                "name_zh": "狮",
+                "cn_name_source": "sp2000_2026",
+                "cn_name_confidence": "authoritative",
+            }])
+            supplement_file.write_text('{"sources":[],"names":[]}', encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "does not cover 1 SpeciesNet taxa"):
+                build_catalog(species_csv, taxonomy_file, supplement_file)
+
+            catalog = build_catalog(species_csv, taxonomy_file, supplement_file, allow_incomplete=True)
+
+        self.assertFalse(catalog["coverage"]["complete"])
+        self.assertEqual(catalog["coverage"]["expected"], 2)
+        self.assertEqual(catalog["coverage"]["catalogued"], 1)
+        self.assertEqual(catalog["coverage"]["missingScientificNames"], ["Vulpes vulpes"])
 
 if __name__ == "__main__":
     unittest.main()

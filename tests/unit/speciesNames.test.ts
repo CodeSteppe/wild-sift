@@ -31,14 +31,52 @@ describe('species name suggestions', () => {
     expect(new Set(names).size).toBe(names.length)
   })
 
-  it('uses the bundled authoritative name catalog by scientific name', () => {
+  it('uses the bundled name catalog by scientific name and reports its coverage', () => {
     expect(chineseSpeciesName({
       label: 'water monitor',
       confidence: 0.9,
       scientificName: ' Varanus_salvator ',
       source: 'classifier',
     })).toBe('圆鼻巨蜥')
+    expect(chineseSpeciesName({
+      label: 'red fox',
+      confidence: 0.9,
+      scientificName: 'Vulpes vulpes',
+      source: 'classifier',
+    })).toBe('赤狐')
+    expect(chineseSpeciesName({
+      label: "Henst's goshawk",
+      confidence: 0.9,
+      scientificName: 'Accipiter henstii',
+      source: 'classifier',
+    })).toBe('亨氏鹰')
+    expect(chineseSpeciesName({
+      label: 'military sand-dragon',
+      confidence: 0.9,
+      scientificName: 'Ctenophorous isolepsis',
+      source: 'classifier',
+    })).toBe('军色沙龙蜥')
+    expect(chineseSpeciesName({
+      label: "Harris's antelope squirrel",
+      confidence: 0.9,
+      scientificName: 'Ammospermophilus harrisii',
+      source: 'classifier',
+    })).toBe('哈氏羚松鼠')
     expect(speciesNameCatalogInfo.release).toBe('v2.0.0 (2026-10-02)')
-    expect(speciesNameCatalogInfo.license).toBe('CC BY 4.0')
+    expect(speciesNameCatalogInfo.license).toBe('Mixed; see sources')
+    expect(speciesNameCatalogInfo.coverage.catalogued).toBe(speciesNameCatalogInfo.count)
+    expect(speciesNameCatalogInfo.coverage.expected).toBe(2064)
+    expect(speciesNameCatalogInfo.coverage.complete).toBe(true)
+    expect(speciesNameCatalogInfo.coverage.provisionalMachineTranslations).toBe(64)
+    expect(speciesNameCatalogInfo.sources.map((source) => source.id)).toEqual([
+      'tropicals',
+      'wikidata',
+      'zhwiki',
+      'tropicals-vernacular',
+      'inaturalist-taxonomy',
+      'ioc-world-bird-list-v15.2',
+      'gbif-backbone',
+      'speciesnet-english-label-machine-translation',
+    ])
   })
 })

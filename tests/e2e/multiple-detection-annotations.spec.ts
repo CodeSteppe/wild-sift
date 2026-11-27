@@ -510,6 +510,7 @@ test('paginates the review list, stages high-confidence SpeciesNet labels, and d
   await expect(page.locator('.detection-progress')).toHaveCount(0)
   await expect(page.locator('.review-image-row').filter({ hasText: imageNames[0] })).toContainText('2 个检测目标')
   await expect(page.locator('.review-image-row').filter({ hasText: imageNames[1] })).toContainText('2 个检测目标')
+  await expect(page.locator('.review-image-row').filter({ hasText: imageNames[0] }).locator('.review-image-summary')).toHaveText('雪豹 · 野猪')
 
   await page.locator('.review-image-row').filter({ hasText: imageNames[0] }).locator('.review-image-open').click()
   await expect(page.locator('#taxon-name')).toHaveValue('雪豹')

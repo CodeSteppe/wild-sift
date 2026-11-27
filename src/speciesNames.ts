@@ -46,9 +46,11 @@ const CHINESE_NAMES_BY_ENGLISH_NAME: Record<string, string> = {
 export const speciesNameCatalogInfo = {
   attribution: speciesNameCatalog.attribution,
   count: speciesNameCatalog.names.length,
+  coverage: speciesNameCatalog.coverage,
   doi: speciesNameCatalog.doi,
   license: speciesNameCatalog.license,
   release: `${speciesNameCatalog.version} (${speciesNameCatalog.release})`,
+  sources: speciesNameCatalog.sources,
 }
 
 export function chineseSpeciesNameOptions(): string[] {
