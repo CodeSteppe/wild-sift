@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { saveImages, saveProject } from './db'
 import { messageOf } from './errorMessage'
 import { findQualityIssues } from './quality'
-import { bilingualSpeciesName, chineseSpeciesNameOptions } from './speciesNames'
+import { bilingualSpeciesName } from './speciesNames'
 import { isImageReviewed } from './observationState'
 import { DEFAULT_MAP_MAX_ZOOM, useOfflineMap } from './composables/useOfflineMap'
 import { useProjectActions } from './composables/useProjectActions'
@@ -26,7 +26,6 @@ const modalSiteFileInput = ref<HTMLInputElement | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
 const mapFileInput = ref<HTMLInputElement | null>(null)
 const selectedSite = ref('')
-const knownSpeciesNames = chineseSpeciesNameOptions()
 const projectForm = reactive<ProjectFormState>({
   name: '',
   lead: '',
@@ -192,7 +191,6 @@ const mapWorkspace = useOfflineMap({
   showError,
 })
 const {
-  clearLocalMap,
   defaultPMTilesLoading,
   focusSite,
   localPMTilesMap,
@@ -561,8 +559,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                 </div>
                 <div v-if="form.category === 'animal'" class="form-section species-section">
                   <label class="field-label" for="taxon-name">中文俗名 <span>可选</span></label>
-                  <input id="taxon-name" v-model="form.taxonName" list="species-list" placeholder="输入中文名" />
-                  <datalist id="species-list"><option v-for="name in knownSpeciesNames" :key="name" :value="name"></option></datalist>
+                  <input id="taxon-name" v-model="form.taxonName" type="text" placeholder="输入中文名" />
                   <label class="field-label" for="english-name">英文俗名 <span>可选</span></label>
                   <input id="english-name" v-model="form.englishName" placeholder="如 Virginia opossum" />
                   <label class="field-label" for="scientific-name">学名 <span>可选</span></label>
@@ -593,7 +590,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                   <div class="detector-config"><input v-model="detectorUrl" aria-label="推理服务地址" /><button @click="checkDetector">测试连接</button></div>
                 </div>
               </div>
-              <div class="annotation-actions"><button class="button button-primary action-save" :disabled="busy" @click="saveAnnotation(true)">保存并下一张 <kbd>Space</kbd></button><button class="button button-outline action-save-later" :disabled="busy" @click="saveAnnotation()">保存本张 <kbd>S</kbd></button></div>
+              <div class="annotation-actions"><button class="button button-primary action-save" :disabled="busy" @click="saveAnnotation(true)">保存并下一张 <kbd>Space</kbd></button><button class="button button-outline action-save-later" :disabled="busy" @click="saveAnnotation()">保存 <kbd>S</kbd></button></div>
             </aside>
           </div>
           <div v-else class="review-empty"><div class="empty-illustration small-illustration"><div class="sun"></div><div class="hill hill-back"></div><div class="hill hill-front"></div><div class="camera-illustration">⌖</div></div><h2>{{ records.length ? '没有符合条件的影像' : '还没有导入影像' }}</h2><p>{{ records.length ? '调整筛选条件，或导入更多影像。' : '选择 JPG/JPEG 影像或整个文件夹，开始整理调查资料。' }}</p><div><button class="button button-primary" @click="imageInput?.click()">选择影像</button><button class="button button-outline" @click="directoryInput?.click()">选择文件夹</button></div></div>
@@ -604,7 +601,6 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <div><div class="eyebrow"><span class="eyebrow-dot"></span> SITE OVERVIEW</div><h1>位点地图</h1><p class="page-intro">查看项目位点分布，或加载本地 PMTiles 离线底图；地图文件不会上传。</p></div>
             <div class="map-actions">
               <button class="button button-outline" :disabled="defaultPMTilesLoading" @click="mapFileInput?.click()">{{ defaultPMTilesLoading ? '加载默认地图…' : localPMTilesMap ? '更换本地地图' : '加载本地 PMTiles' }}</button>
-              <button v-if="localPMTilesMap" class="button button-text" @click="clearLocalMap">卸载底图</button>
               <button class="button button-outline" @click="downloadSiteCsvSample">下载位点 CSV 样例</button>
               <button class="button button-outline" @click="siteFileInput?.click()">＋ 导入位点 CSV</button>
               <input ref="mapFileInput" class="visually-hidden" type="file" accept=".pmtiles,application/octet-stream" @change="loadLocalMap" />

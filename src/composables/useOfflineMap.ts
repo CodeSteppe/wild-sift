@@ -324,15 +324,6 @@ export function useOfflineMap({
     }
   }
 
-  async function clearLocalMap(): Promise<void> {
-    const previousMap = localPMTilesMap.value
-    if (!previousMap) return
-    localPMTilesMap.value = null
-    pmtilesProtocol?.tiles.delete(previousMap.archiveKey)
-    await refreshMap()
-    if (map) notify('本地底图已卸载。')
-  }
-
   async function createMap(): Promise<void> {
     if (!mapElement.value || map) return
     try {
@@ -470,7 +461,6 @@ export function useOfflineMap({
   }
 
   return {
-    clearLocalMap,
     defaultPMTilesLoading,
     focusSite,
     isMapFullscreen,
