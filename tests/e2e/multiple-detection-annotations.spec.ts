@@ -16,7 +16,13 @@ async function readZipEntry(archive: JSZip, name: string): Promise<string> {
 }
 
 function parseCsvRow(line: string): string[] {
-  return line.slice(1, -1).split('","').map((field) => field.replaceAll('""', '"'))
+  const withoutBom = line.replace(/^\uFEFF/, '')
+  return withoutBom.slice(1, -1).split('","').map((field) => field.replaceAll('""', '"'))
+}
+
+function parseTsvRows(content: string): string[][] {
+  const withoutBom = content.replace(/^\uFEFF/, '').replace(/(?:\r?\n)+$/, '')
+  return withoutBom.split(/\r?\n/).map((row) => row.split('\t'))
 }
 
 test('annotates multiple detections independently and exports one observation per target', async ({ page }, testInfo) => {
@@ -167,10 +173,7 @@ test('annotates multiple detections independently and exports one observation pe
     join(exportDirectory, 'multi-dwca.zip'),
   )
   const dwca = await JSZip.loadAsync(dwcaBytes)
-  const occurrences = (await readZipEntry(dwca, 'occurrence.txt'))
-    .trimEnd()
-    .split(/\r?\n/)
-    .map((row) => row.split('\t'))
+  const occurrences = parseTsvRows(await readZipEntry(dwca, 'occurrence.txt'))
   expect(occurrences).toHaveLength(3)
   const occurrenceHeader = occurrences[0]!
   const occurrenceData = occurrences.slice(1)
@@ -182,10 +185,7 @@ test('annotates multiple detections independently and exports one observation pe
   ])
   expect(occurrenceData[0]?.[occurrenceHeader.indexOf('occurrenceRemarks')]).toContain('bboxX=0.05')
 
-  const multimedia = (await readZipEntry(dwca, 'multimedia.txt'))
-    .trimEnd()
-    .split(/\r?\n/)
-    .map((row) => row.split('\t'))
+  const multimedia = parseTsvRows(await readZipEntry(dwca, 'multimedia.txt'))
   expect(multimedia).toHaveLength(3)
   const multimediaHeader = multimedia[0]!
   expect(multimedia.slice(1).map((row) => row[multimediaHeader.indexOf('coreid')])).toEqual(occurrenceIds)
@@ -201,6 +201,7 @@ test('annotates multiple detections independently and exports one observation pe
   const workbook = await JSZip.loadAsync(workbookBytes)
   const worksheet = await readZipEntry(workbook, 'xl/worksheets/sheet1.xml')
   expect(worksheet.match(/<row /g)).toHaveLength(3)
+  expect(worksheet).toContain('雪豹')
   expect(worksheet).toContain('Panthera uncia')
   expect(worksheet).toContain('Sus scrofa')
 })
@@ -404,10 +405,7 @@ test('marks a false-positive target without excluding real targets from standard
     join(exportDirectory, 'false-detection-dwca.zip'),
   )
   const dwca = await JSZip.loadAsync(dwcaBytes)
-  const occurrences = (await readZipEntry(dwca, 'occurrence.txt'))
-    .trimEnd()
-    .split(/\r?\n/)
-    .map((row) => row.split('\t'))
+  const occurrences = parseTsvRows(await readZipEntry(dwca, 'occurrence.txt'))
   expect(occurrences).toHaveLength(2)
   const occurrenceHeader = occurrences[0]!
   const occurrence = occurrences[1]!
@@ -425,4 +423,150 @@ test('marks a false-positive target without excluding real targets from standard
   expect(worksheet).toContain('假触发')
   expect(worksheet).toContain('Sus scrofa')
   expect(worksheet).not.toContain('Panthera uncia')
+})
+
+test('exports all 17 reviewed images with format-specific counts and readable UTF-8 fields', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
+  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('17-image export check')
+  await page.locator('.project-modal select').first().selectOption('Z')
+  await page.locator('.project-modal input[type="file"]').setInputFiles({
+    name: 'sites.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from([
+      'siteId,siteName,lon,lat,deploymentStart,deploymentEnd',
+      'S1,测试位点,104.1,30.7,2025-01-01T00:00:00Z,2025-12-31T23:59:59Z',
+    ].join('\r\n')),
+  })
+  await page.locator('.project-modal button[type="submit"]').click()
+  await page.getByRole('button', { name: '影像审核' }).click()
+
+  const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
+  const imageBytes = await readFile(imagePath)
+  const imageNames = Array.from({ length: 17 }, (_, index) => `reviewed-${String(index).padStart(2, '0')}.jpg`)
+  await page.locator('.review-view input[type="file"]').first().setInputFiles(imageNames.map((name) => ({
+    name,
+    mimeType: 'image/jpeg',
+    buffer: imageBytes,
+  })))
+  await expect(page.locator('.review-view .heading-count')).toHaveText('17')
+
+  for (let index = 0; index < imageNames.length; index += 1) {
+    await page.locator('#site-select').selectOption('S1')
+    await page.locator('#annotator').fill(index === 0 ? '' : '调查员')
+    await page.locator('input[aria-label="拍摄时间"]').fill(`2025-04-09T08:${String(index).padStart(2, '0')}:00`)
+    if (index < 12) {
+      await page.locator('#taxon-name').fill('雪豹')
+      await page.locator('#english-name').fill('snow leopard')
+      await page.locator('#scientific-name').fill('Panthera uncia')
+      await page.locator('#notes').fill('审核备注')
+    } else if (index < 14) {
+      await page.locator('.category-grid').getByRole('button', { name: /人员/ }).click()
+    } else {
+      await page.locator('.category-grid').getByRole('button', { name: /整张影像假触发/ }).click()
+    }
+
+    if (index < imageNames.length - 1) {
+      await page.getByRole('button', { name: /保存并下一张/ }).click()
+      await expect(page.locator('.image-caption b')).toHaveText(imageNames[index + 1]!)
+    } else {
+      await page.locator('.action-save-later').click()
+      await expect(page.locator('.annotation-panel-header .record-status')).toContainText('已审核')
+    }
+  }
+
+  await expect(page.locator('.annotation-panel-header .record-status')).toContainText('已审核')
+  await page.getByRole('button', { name: '数据导出' }).click()
+  await expect(page.locator('.export-summary')).toContainText('17 张已审核影像')
+
+  const exportDirectory = testInfo.outputPath('17-image-exports')
+  await mkdir(exportDirectory, { recursive: true })
+  const camtrapBytes = await saveDownload(
+    page,
+    () => page.locator('.export-featured button').click(),
+    join(exportDirectory, '17-images-camtrap-dp.zip'),
+  )
+  const camtrap = await JSZip.loadAsync(camtrapBytes)
+  const mediaText = await readZipEntry(camtrap, 'media.csv')
+  const deploymentText = await readZipEntry(camtrap, 'deployments.csv')
+  const observationText = await readZipEntry(camtrap, 'observations.csv')
+  expect(mediaText.startsWith('\uFEFF')).toBe(true)
+  expect(deploymentText.startsWith('\uFEFF')).toBe(true)
+  expect(observationText.startsWith('\uFEFF')).toBe(true)
+  expect(deploymentText).toContain('测试位点')
+  expect(parseCsvRow(mediaText.split(/\r?\n/)[0]!).at(0)).toBe('mediaID')
+  expect(mediaText.replace(/^\uFEFF/, '').trimEnd().split(/\r?\n/)).toHaveLength(18)
+  const observationRows = observationText.replace(/^\uFEFF/, '').trimEnd().split(/\r?\n/).map(parseCsvRow)
+  expect(observationRows).toHaveLength(18)
+  const classifiedByIndex = observationRows[0]!.indexOf('classifiedBy')
+  const classifiedByValues = observationRows.slice(1).map((row) => row[classifiedByIndex])
+  expect(classifiedByValues).toContain('')
+  expect(classifiedByValues).toContain('调查员')
+  const observationTypeIndex = observationRows[0]!.indexOf('observationType')
+  expect(observationRows.slice(1).filter((row) => row[observationTypeIndex] === 'blank')).toHaveLength(3)
+
+  const dwcaBytes = await saveDownload(
+    page,
+    () => page.getByRole('button', { name: /导出 DwC-A/ }).click(),
+    join(exportDirectory, '17-images-dwca.zip'),
+  )
+  const dwca = await JSZip.loadAsync(dwcaBytes)
+  const occurrenceText = await readZipEntry(dwca, 'occurrence.txt')
+  const multimediaText = await readZipEntry(dwca, 'multimedia.txt')
+  expect(occurrenceText.startsWith('\uFEFF')).toBe(true)
+  expect(multimediaText.startsWith('\uFEFF')).toBe(true)
+  expect(occurrenceText).toContain('雪豹')
+  const occurrenceRows = parseTsvRows(occurrenceText)
+  expect(occurrenceRows).toHaveLength(13)
+  expect(parseTsvRows(multimediaText)).toHaveLength(13)
+  const identifiedByIndex = occurrenceRows[0]!.indexOf('identifiedBy')
+  const identifiedByValues = occurrenceRows.slice(1).map((row) => row[identifiedByIndex])
+  expect(identifiedByValues).toContain('')
+  expect(identifiedByValues).toContain('调查员')
+
+  const workbookBytes = await saveDownload(
+    page,
+    () => page.getByRole('button', { name: /导出台账/ }).click(),
+    join(exportDirectory, '17-images-workbook.xlsx'),
+  )
+  const workbook = await JSZip.loadAsync(workbookBytes)
+  const worksheet = await readZipEntry(workbook, 'xl/worksheets/sheet1.xml')
+  expect(worksheet.match(/<row /g)).toHaveLength(18)
+  expect(worksheet).toContain('雪豹')
+  expect(worksheet).toContain('测试位点')
+  expect(worksheet).toContain('审核备注')
+})
+
+test('warns about missing Camtrap DP requirements but allows export', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
+  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('Missing Camtrap fields')
+  await page.locator('.project-modal input[type="file"]').setInputFiles({
+    name: 'sites.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from([
+      'siteId,siteName,lon,lat',
+      'S1,Test site,104.1,30.7',
+    ].join('\r\n')),
+  })
+  await page.locator('.project-modal button[type="submit"]').click()
+  await page.getByRole('button', { name: '影像审核' }).click()
+  const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
+  await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
+  await page.locator('#site-select').selectOption('S1')
+  await page.locator('input[aria-label="拍摄时间"]').fill('')
+  await page.locator('#taxon-name').fill('雪豹')
+  await page.locator('#scientific-name').fill('Panthera uncia')
+  await page.locator('.action-save-later').click()
+
+  await page.getByRole('button', { name: '数据导出' }).click()
+  await expect(page.locator('.export-warning')).toContainText('必填信息缺失或无效')
+  const camtrapButton = page.locator('.export-featured button')
+  await expect(camtrapButton).toBeEnabled()
+  const archiveBytes = await saveDownload(
+    page,
+    () => camtrapButton.click(),
+    testInfo.outputPath('missing-required-fields-camtrap-dp.zip'),
+  )
+  expect(archiveBytes.byteLength).toBeGreaterThan(0)
 })

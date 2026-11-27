@@ -37,6 +37,41 @@ describe('findQualityIssues', () => {
     expect(issues).not.toContainEqual(expect.objectContaining({ type: 'metadata' }))
   })
 
+  it('flags missing deployment links for reviewed blank images', () => {
+    const blankRecord: ImageRecord = {
+      ...record,
+      annotation: {
+        verified: true,
+        isFalseTrigger: true,
+        category: 'false-trigger',
+        annotatedBy: 'Reviewer',
+        annotatedAt: '2025-07-12T08:00:00Z',
+      },
+      status: 'reviewed',
+    }
+
+    expect(findQualityIssues([blankRecord], project))
+      .toContainEqual(expect.objectContaining({ type: 'site', recordId: blankRecord.id }))
+  })
+
+  it('flags reviewed records whose site is not present in the deployment table', () => {
+    const linkedRecord: ImageRecord = {
+      ...record,
+      siteId: 'missing-site',
+      annotation: {
+        verified: true,
+        isFalseTrigger: true,
+        category: 'false-trigger',
+        annotatedBy: 'Reviewer',
+        annotatedAt: '2025-07-12T08:00:00Z',
+      },
+      status: 'reviewed',
+    }
+
+    expect(findQualityIssues([linkedRecord], project))
+      .toContainEqual(expect.objectContaining({ type: 'site', recordId: linkedRecord.id }))
+  })
+
   it('accepts valid coordinates and timezone-qualified capture/deployment times', () => {
     const completeProject: Project = {
       ...project,

@@ -205,6 +205,14 @@ const {
 } = mapWorkspace
 const unresolvedRecords = computed(() => records.value.filter((record) => !record.captureTime || !record.cameraId))
 const qualityIssues = computed(() => findQualityIssues(records.value, currentProject.value))
+const camtrapExportWarnings = computed(() => {
+  const reviewedIds = new Set(records.value.filter(isImageReviewed).map((record) => record.id))
+  const requiredFieldIssueTypes = new Set(['site', 'deployment', 'timezone', 'metadata'])
+  return qualityIssues.value.filter((issue) =>
+    requiredFieldIssueTypes.has(issue.type)
+    && (!issue.recordId || reviewedIds.has(issue.recordId)),
+  )
+})
 
 onMounted(async () => {
   await review.checkDesktopDetectorUrl()
@@ -672,7 +680,12 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
 
         <section v-else class="page-content export-page">
           <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-dot"></span> EXPORT DATA</div><h1>导出调查数据</h1><p class="page-intro">将已人工复核的数据打包为可交换格式。原始照片不会包含在导出文件中。</p></div><span class="export-ready"><i></i> 本地生成 · 不经服务器</span></div>
-          <div class="export-summary"><div class="summary-icon">⇧</div><div><b>{{ reviewedRecords }} 条已审核记录可导出</b><small>未复核记录默认不进入标准数据包；项目备份会包含全部标注和检测结果。</small></div><button class="text-button" @click="view = 'quality'">查看质控报告 →</button></div>
+          <div class="export-summary"><div class="summary-icon">⇧</div><div><b>{{ reviewedRecords }} 张已审核影像</b><small>各格式导出行数可能不同：Camtrap DP 媒体表按影像计，观察表包含整图空拍 blank、排除单框误检；DwC-A 只收录动物；Excel 按已复核观察列出，包含误检标记。项目备份包含全部标注和检测结果。</small></div><button class="text-button" @click="view = 'quality'">查看质控报告 →</button></div>
+          <div v-if="camtrapExportWarnings.length" class="export-warning" role="status">
+            <span>!</span>
+            <div><b>Camtrap DP 有 {{ camtrapExportWarnings.length }} 项必填信息缺失或无效</b><small>仍可继续导出，但生成的数据包可能无法通过标准校验。请查看质控报告补充位点、布设时间、拍摄时间或媒体路径。</small></div>
+            <button class="text-button" @click="view = 'quality'">查看问题</button>
+          </div>
           <div class="export-grid">
             <article class="export-card export-featured"><div class="export-card-top"><span class="export-file-icon camtrap-icon">DP</span><span class="standard-tag">RECOMMENDED</span></div><div class="eyebrow muted-eyebrow">CAMERA TRAP DATA PACKAGE</div><h2>Camtrap DP</h2><p>面向红外相机调查的开放数据包，包含位点、影像索引与人工复核观测。适合项目归档和生态平台交换。</p><div class="export-includes"><span>deployments.csv</span><span>media.csv</span><span>observations.csv</span></div><button class="button button-dark" :disabled="!reviewedRecords" @click="exportSafely('camtrap')">导出 Camtrap DP <span>↗</span></button><small class="export-card-note">只包含元数据与标注，不包含原始照片。</small></article>
             <article class="export-card"><div class="export-card-top"><span class="export-file-icon dwc-icon">DwC</span><span class="version-tag">DARWIN CORE</span></div><div class="eyebrow muted-eyebrow">DARWIN CORE ARCHIVE</div><h2>DwC-A</h2><p>输出 occurrence 主表与 multimedia 扩展，可用于 GBIF IPT 等生物多样性数据工作流。</p><div class="export-includes"><span>occurrence.txt</span><span>multimedia.txt</span><span>meta.xml</span></div><button class="button button-outline" :disabled="!reviewedRecords" @click="exportSafely('dwca')">导出 DwC-A <span>↗</span></button><small class="export-card-note">提交 GBIF 前请检查许可证与分类信息。</small></article>

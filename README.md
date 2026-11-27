@@ -65,9 +65,13 @@ npm test
 2. 选择 JPG/JPEG 文件或文件夹。浏览器版在刷新或重开后需要再次选择原图；Electron 版会记住所选文件的本机路径，原图未移动且磁盘可用时可直接恢复预览。原图移动或改名后，可在审核区选择“关联到此记录”并选中单张影像，以保留已有标注并更新文件路径。
 3. 在影像审核区检查文件名、相机编号和拍摄时间，填写判定、物种和位点。同一影像有多个检测框时，可在“检测目标”列表中逐框标注；对单个误检框选择“当前目标误检”，不会影响同图真实目标。只有整张影像都没有真实目标时，才将整张影像标记为假触发。切换目标会暂存草稿，点击一次保存即可提交本张已编辑目标的全部标注，未完成的目标仍保持待审核。相机、时间和位点由影像共享。
 4. 可启动本机 SpeciesNet 服务检测动物、人员和车辆，并为动物提供物种分类建议；建议需要人工核验。
-5. 检查质控提示，导出 Camtrap DP、DwC-A、Excel 台账或项目备份。仅已完成复核的真实观察进入 Camtrap DP / DwC-A；单框误检会从这两种观察导出中排除，Excel 台账仍保留误检行供审核追溯。原始影像不会被导出。
+5. 检查质控提示，导出 Camtrap DP、DwC-A、Excel 台账或项目备份。Camtrap DP 会将整张影像假触发记录为 `blank`，单框误检从观察表排除；DwC-A 仅导出动物 Occurrence；Excel 台账保留已复核的误检标记。原始影像不会被导出。
 
-Camtrap DP 按真实检测框生成独立的 `observations` 行，各行可共用同一个 `mediaID`，并分别记录物种、数量和边界框；标记为单框误检的目标不会导出为观察。DwC-A 按真实检测框生成独立的 Occurrence core 行，再由 Multimedia 扩展将各条记录关联到同一张影像；DwC-A 的标准 Multimedia 扩展没有边界框字段，边界框坐标会以 `bboxX`、`bboxY`、`bboxWidth`、`bboxHeight` 键值写入 `occurrenceRemarks`。历史项目中只有影像级标注的记录继续按原标注导出。
+Camtrap DP 按真实检测框生成独立的 `observations` 行，各行可共用同一个 `mediaID`，并分别记录物种、数量和边界框；单框误检不会导出为观察，整张影像假触发则导出为 `observationType=blank`。DwC-A 按真实动物检测框生成独立的 Occurrence core 行，再由 Multimedia 扩展将各条记录关联到同一张影像；DwC-A 的标准 Multimedia 扩展没有边界框字段，边界框坐标会以 `bboxX`、`bboxY`、`bboxWidth`、`bboxHeight` 键值写入 `occurrenceRemarks`。历史项目中只有影像级标注的记录继续按原标注导出。
+
+Camtrap DP 1.0.2 要求布设、媒体及观察表包含若干必填字段。若缺少位点、布设起止时间、有效拍摄时间/时区或媒体路径，导出页会显示警告，但仍允许生成文件；此类数据包可能无法通过官方校验器。
+
+导出页显示的是已审核影像数，不等于每种格式的行数：Camtrap DP 的 `media.csv` 每张已审核影像一行，`observations.csv` 将整图假触发记为 `blank`、排除单框误检；DwC-A 的 Occurrence 只包含动物观察；Excel 台账按所有已审核观察逐行列出，并包含误检标记。Camtrap DP CSV 和 DwC-A 文本表使用带 UTF-8 BOM 的 UTF-8 编码，便于直接用 Excel 打开中文字段。
 
 快捷键：`Space` 保存并下一张，`D` 标记假触发并下一张，`A/P/V` 选择动物/人员/车辆，`←/→` 切换影像，`S` 保存。
 

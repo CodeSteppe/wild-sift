@@ -6,12 +6,12 @@ import type { ImageRecord, Project } from './types'
 
 const csv = (rows: Record<string, unknown>[], columns: string[]) => {
   const quote = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`
-  return [columns.map(quote).join(','), ...rows.map((row) => columns.map((column) => quote(row[column])).join(','))].join('\r\n')
+  return `\uFEFF${[columns.map(quote).join(','), ...rows.map((row) => columns.map((column) => quote(row[column])).join(','))].join('\r\n')}`
 }
 
 const tsv = (rows: Record<string, unknown>[], columns: string[]) => {
   const clean = (value: unknown) => String(value ?? '').replaceAll('\t', ' ').replaceAll('\r', ' ').replaceAll('\n', ' ')
-  return [columns.join('\t'), ...rows.map((row) => columns.map((column) => clean(row[column])).join('\t'))].join('\r\n')
+  return `\uFEFF${[columns.join('\t'), ...rows.map((row) => columns.map((column) => clean(row[column])).join('\t'))].join('\r\n')}`
 }
 
 function annotationRemarks(notes: string | undefined, englishName: string | undefined): string {
@@ -19,6 +19,11 @@ function annotationRemarks(notes: string | undefined, englishName: string | unde
     notes?.trim(),
     englishName?.trim() ? `English common name: ${englishName.trim()}` : undefined,
   ].filter((value): value is string => Boolean(value)).join('; ')
+}
+
+function exportAnnotator(value: string): string {
+  const annotator = value.trim()
+  return annotator === '未填写' ? '' : annotator
 }
 
 function isFalseTrigger(annotation: ObservationAnnotation): boolean {
@@ -137,13 +142,16 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
       : observations
     return camtrapObservations.flatMap((observation) => {
       const { annotation, detection, detectionIndex } = observation
-      if (isFalseTrigger(annotation)) return []
+      const isBlank = isFalseTrigger(annotation)
+      if (isBlank && detection) return []
       const detectionKey = detection?.id || String((detectionIndex ?? 0) + 1)
-      const observationType = annotation.category === 'person'
-        ? 'human'
-        : annotation.category === 'vehicle'
-          ? 'vehicle'
-          : 'animal'
+      const observationType = isBlank
+        ? 'blank'
+        : annotation.category === 'person'
+          ? 'human'
+          : annotation.category === 'vehicle'
+            ? 'vehicle'
+            : 'animal'
       return [{
         observationID: detection
           ? `${image.id}-${detectionKey}`
@@ -157,7 +165,7 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
         observationType,
         cameraSetupType: '',
         scientificName: observationType === 'animal' ? annotation.scientificName || '' : '',
-        count: annotation.count ?? 1,
+        count: isBlank ? '' : annotation.count ?? 1,
         lifeStage: '',
         sex: '',
         behavior: '',
@@ -170,7 +178,7 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
         bboxWidth: detection ? detection.bbox[2] - detection.bbox[0] : '',
         bboxHeight: detection ? detection.bbox[3] - detection.bbox[1] : '',
         classificationMethod: 'human',
-        classifiedBy: annotation.annotatedBy,
+        classifiedBy: exportAnnotator(annotation.annotatedBy),
         classificationTimestamp: camtrapTimestamp(annotation.annotatedAt),
         classificationProbability: observationType === 'animal'
           ? detection?.speciesNetConfidence ?? detection?.speciesPrediction?.confidence ?? ''
@@ -258,7 +266,7 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
         decimalLatitude: site?.lat ?? '',
         decimalLongitude: site?.lon ?? '',
         geodeticDatum: 'WGS84',
-        identifiedBy: annotation.annotatedBy,
+        identifiedBy: exportAnnotator(annotation.annotatedBy),
         identificationDate: annotation.annotatedAt,
         identificationRemarks: annotationRemarks(annotation.notes, annotation.englishName),
         occurrenceRemarks: [

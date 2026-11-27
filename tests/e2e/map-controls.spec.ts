@@ -16,6 +16,11 @@ async function readZipEntry(archive: JSZip, name: string): Promise<string> {
   return entry.async('string')
 }
 
+function parseTsvRows(content: string): string[][] {
+  const withoutBom = content.replace(/^\uFEFF/, '').replace(/(?:\r?\n)+$/, '')
+  return withoutBom.split(/\r?\n/).map((row) => row.split('\t'))
+}
+
 async function parseXml(page: Page, source: string): Promise<{ errors: number; rootName: string | null; namespace: string | null }> {
   return page.evaluate((xml) => {
     const document = new DOMParser().parseFromString(xml, 'application/xml')
@@ -157,19 +162,13 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
     rootName: 'archive',
     namespace: 'http://rs.tdwg.org/dwc/text/',
   })
-  const occurrenceRows = (await readZipEntry(dwcaArchive, 'occurrence.txt'))
-    .replace(/\r?\n$/, '')
-    .split(/\r?\n/)
-    .map((row) => row.split('\t'))
+  const occurrenceRows = parseTsvRows(await readZipEntry(dwcaArchive, 'occurrence.txt'))
   expect(occurrenceRows).toHaveLength(2)
   const occurrenceColumns = occurrenceRows[0]
   const occurrence = occurrenceRows[1]
   expect(occurrence[occurrenceColumns.indexOf('basisOfRecord')]).toBe('HumanObservation')
   expect(occurrence[occurrenceColumns.indexOf('license')]).toBe('')
-  const multimediaRows = (await readZipEntry(dwcaArchive, 'multimedia.txt'))
-    .replace(/\r?\n$/, '')
-    .split(/\r?\n/)
-    .map((row) => row.split('\t'))
+  const multimediaRows = parseTsvRows(await readZipEntry(dwcaArchive, 'multimedia.txt'))
   expect(multimediaRows[1][0]).toBe(occurrence[occurrenceColumns.indexOf('occurrenceID')])
 
   const workbookPath = join(exportDirectory, 'workbook.xlsx')

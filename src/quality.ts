@@ -1,4 +1,5 @@
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset } from './parsing'
+import { isImageReviewed } from './observationState'
 import type { ImageRecord, Project } from './types'
 
 export interface QualityIssue {
@@ -37,10 +38,16 @@ export function findQualityIssues(records: ImageRecord[], project: Project | nul
     if (!record.captureTime) issues.push({ title: `${record.fileName} 缺少拍摄时间`, detail: '文件名规则未识别时间，可在审核区手动补充。', recordId: record.id, type: 'metadata' })
     else if (!isValidIsoDateTime(record.captureTime)) issues.push({ title: `${record.fileName} 拍摄时间格式无效`, detail: '请检查时间是否为有效的 ISO 8601 日期时间。', recordId: record.id, type: 'metadata' })
     else if (Date.parse(record.captureTime) > Date.now() + 86400000) issues.push({ title: `${record.fileName} 拍摄时间在未来`, detail: record.captureTime, recordId: record.id, type: 'time' })
-    const hasReviewedObservation = record.annotation?.verified
-      || record.detections.some((detection) => detection.annotation?.verified)
-    if (hasReviewedObservation && !record.annotation?.isFalseTrigger && !record.siteId) {
-      issues.push({ title: `${record.fileName} 尚未绑定位点`, detail: '人工复核记录缺少位点关联。', recordId: record.id, type: 'site' })
+    if (isImageReviewed(record)) {
+      if (!record.siteId) {
+        issues.push({ title: `${record.fileName} 尚未绑定位点`, detail: 'Camtrap DP 媒体表要求每张已审核影像关联到布设位点。', recordId: record.id, type: 'site' })
+      } else if (project && !project.sites.some((site) => site.siteId === record.siteId)) {
+        issues.push({ title: `${record.fileName} 关联了不存在的位点`, detail: `位点 ${record.siteId} 不在当前项目布设表中。`, recordId: record.id, type: 'site' })
+      }
+      const mediaPath = record.filePath.replaceAll('\\', '/').replace(/^\/+/, '')
+      if (!mediaPath || /^[.~]/.test(mediaPath) || mediaPath.includes('..')) {
+        issues.push({ title: `${record.fileName} 的媒体路径不符合 Camtrap DP 格式`, detail: '媒体路径必须是非空的有效 URL 或相对路径。', recordId: record.id, type: 'metadata' })
+      }
     }
     const reviewedAnnotations = [
       ...(record.annotation?.verified && !record.annotation.isFalseTrigger

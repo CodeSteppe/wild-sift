@@ -22,7 +22,7 @@ def newest_artifact(root: Path, filename: str) -> Path:
 
 def read_tsv(archive: zipfile.ZipFile, location: str) -> list[list[str]]:
     with archive.open(location) as stream:
-        return list(csv.reader(stream.read().decode("utf-8").splitlines(), delimiter="\t"))
+        return list(csv.reader(stream.read().decode("utf-8-sig").splitlines(), delimiter="\t"))
 
 
 def validate_camtrap(path: Path) -> None:
@@ -34,6 +34,22 @@ def validate_camtrap(path: Path) -> None:
         if not report.valid:
             raise ValueError(f"{path.name} failed Frictionless validation:\n{report}")
     print(f"Camtrap DP: {path.name} passed Frictionless validation")
+
+
+def validate_camtrap_blank_observations(path: Path, expected_count: int) -> None:
+    with zipfile.ZipFile(path) as archive:
+        rows = list(csv.reader(
+            archive.open("observations.csv").read().decode("utf-8-sig").splitlines(),
+        ))
+    header = rows[0]
+    observation_type_index = header.index("observationType")
+    count_index = header.index("count")
+    blank_rows = [row for row in rows[1:] if row[observation_type_index] == "blank"]
+    if len(blank_rows) != expected_count:
+        raise ValueError(f"{path.name} should contain {expected_count} blank observations, got {len(blank_rows)}.")
+    if any(row[count_index] for row in blank_rows):
+        raise ValueError("Blank observations must not contain an individual count.")
+    print(f"Camtrap DP: {path.name} blank observations and counts passed")
 
 
 def validate_dwca(path: Path) -> None:
@@ -106,6 +122,9 @@ def validate_workbook(path: Path, expected_species: set[str]) -> None:
 def main(export_root: Path) -> None:
     validate_camtrap(newest_artifact(export_root, "camtrap-dp.zip"))
     validate_camtrap(newest_artifact(export_root, "multi-camtrap-dp.zip"))
+    blank_camtrap = newest_artifact(export_root, "17-images-camtrap-dp.zip")
+    validate_camtrap(blank_camtrap)
+    validate_camtrap_blank_observations(blank_camtrap, 3)
     validate_dwca(newest_artifact(export_root, "dwca.zip"))
     validate_dwca(newest_artifact(export_root, "multi-dwca.zip"))
     validate_workbook(newest_artifact(export_root, "workbook.xlsx"), {'Lynx rufus'})
