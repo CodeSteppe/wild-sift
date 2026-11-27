@@ -1,21 +1,6 @@
 import speciesNameCatalog from './data/species-name-catalog.json'
 import type { SpeciesPrediction } from './types'
 
-const CURATED_CHINESE_NAMES_BY_SCIENTIFIC_NAME: Record<string, string> = {
-  'ailurus fulgens': '小熊猫',
-  'ailuropoda melanoleuca': '大熊猫',
-  'capricornis milneedwardsii': '中华鬣羚',
-  'didelphis virginiana': '北美负鼠',
-  'felis catus': '家猫',
-  'macaca thibetana': '藏酋猴',
-  'muntiacus vaginalis': '赤麂',
-  'odocoileus hemionus': '骡鹿',
-  'panthera uncia': '雪豹',
-  'prionailurus bengalensis': '豹猫',
-  'procyon lotor': '浣熊',
-  'sus scrofa': '野猪',
-}
-
 function normalizeSpeciesName(value: string): string {
   return value.trim().replaceAll('_', ' ').replace(/\s+/g, ' ').toLowerCase()
 }
@@ -27,7 +12,6 @@ const CHINESE_NAMES_BY_SCIENTIFIC_NAME: Record<string, string> = {
       entry.nameZh,
     ]),
   ),
-  ...CURATED_CHINESE_NAMES_BY_SCIENTIFIC_NAME,
 }
 
 const CHINESE_NAMES_BY_ENGLISH_NAME: Record<string, string> = {

@@ -22,16 +22,30 @@ describe('species name suggestions', () => {
     expect(bilingualSpeciesName(prediction)).toBe('雪豹 / Snow leopard')
   })
 
-  it('offers every curated Chinese name once', () => {
+  it('offers every bundled Chinese name once', () => {
     const names = chineseSpeciesNameOptions()
 
     expect(names).toContain('大熊猫')
     expect(names).toContain('北美负鼠')
+    expect(names).toContain('小熊猫')
+    expect(names).toContain('家猫')
     expect(names.length).toBeGreaterThan(1000)
     expect(new Set(names).size).toBe(names.length)
   })
 
   it('uses the bundled name catalog by scientific name and reports its coverage', () => {
+    expect(chineseSpeciesName({
+      label: 'red panda',
+      confidence: 0.9,
+      scientificName: 'Ailurus fulgens',
+      source: 'classifier',
+    })).toBe('小熊猫')
+    expect(chineseSpeciesName({
+      label: 'domestic cat',
+      confidence: 0.9,
+      scientificName: 'Felis catus',
+      source: 'classifier',
+    })).toBe('家猫')
     expect(chineseSpeciesName({
       label: 'water monitor',
       confidence: 0.9,

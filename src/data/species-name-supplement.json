@@ -216,7 +216,7 @@
     },
     {
       "scientificName": "Ailurus fulgens",
-      "nameZh": "喜马拉雅小熊猫",
+      "nameZh": "小熊猫",
       "source": "wikidata",
       "sourceId": "Q41960",
       "sourceUrl": "https://www.wikidata.org/wiki/Q41960",
@@ -3110,7 +3110,7 @@
     },
     {
       "scientificName": "Felis catus",
-      "nameZh": "Felis catus",
+      "nameZh": "家猫",
       "source": "wikidata",
       "sourceId": "Q20980826",
       "sourceUrl": "https://www.wikidata.org/wiki/Q20980826",
