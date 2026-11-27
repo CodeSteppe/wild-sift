@@ -91,7 +91,8 @@ test('annotates multiple detections independently and exports one observation pe
   await page.getByRole('button', { name: '影像审核' }).click()
   const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
   await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
-  await page.getByRole('button', { name: /批量运行检测/ }).click()
+  await page.locator('.review-image-open').first().click()
+  await page.locator('.detection-head button').click()
 
   const detectionRows = page.locator('.detection-review-item')
   await expect(detectionRows).toHaveCount(2)
@@ -248,7 +249,8 @@ test('omits single-target controls and excludes stale species names for person a
   await page.getByRole('button', { name: '影像审核' }).click()
   const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
   await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
-  await page.getByRole('button', { name: /批量运行检测/ }).click()
+  await page.locator('.review-image-open').first().click()
+  await page.locator('.detection-head button').click()
 
   const overlayTarget = page.locator('.detection-overlay > g')
   await expect(overlayTarget).toHaveCount(1)
@@ -352,7 +354,8 @@ test('marks a false-positive target without excluding real targets from standard
   await page.getByRole('button', { name: '影像审核' }).click()
   const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
   await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
-  await page.getByRole('button', { name: /批量运行检测/ }).click()
+  await page.locator('.review-image-open').first().click()
+  await page.locator('.detection-head button').click()
 
   const detectionRows = page.locator('.detection-review-item')
   await expect(detectionRows).toHaveCount(2)
@@ -490,8 +493,7 @@ test('paginates the review list, stages high-confidence SpeciesNet labels, and d
     buffer: Buffer.concat([imageBytes, Buffer.from(name)]),
   })))
   await expect(page.locator('.review-view .heading-count')).toHaveText('25')
-  await expect(page.getByRole('button', { name: '标记所选为空拍' })).toHaveCount(0)
-  await page.getByRole('button', { name: '照片墙', exact: true }).click()
+  await expect(page.locator('.review-list-view')).toBeVisible()
   await expect(page.locator('.review-image-row')).toHaveCount(24)
   await expect(page.locator('.review-image-thumb img').first()).toHaveAttribute('src', /^blob:/)
   await expect(page.locator('.review-list-pagination')).toContainText('第 1 / 2 页')
@@ -530,8 +532,13 @@ test('paginates the review list, stages high-confidence SpeciesNet labels, and d
   await expect(page.locator('#scientific-name')).toHaveValue('Sus scrofa')
   await page.locator('.action-save-later').click()
   await expect(page.locator('.annotation-panel-header .record-status')).toContainText('已审核')
+  await expect(page.getByRole('button', { name: '← 返回照片墙' })).toBeVisible()
+  await page.getByRole('button', { name: '← 返回照片墙' }).click()
+  await expect(page.locator('.review-list-view')).toBeVisible()
+  await page.locator('.review-image-row').filter({ hasText: imageNames[0] }).locator('.review-image-open').click()
+  await expect(page.locator('.annotation-panel-header .record-status')).toContainText('已审核')
 
-  await page.getByRole('button', { name: '照片墙', exact: true }).click()
+  await page.getByRole('button', { name: '← 返回照片墙' }).click()
   await page.getByRole('checkbox', { name: `选择影像 ${imageNames[1]}` }).uncheck()
   await expect(page.locator('.review-list-selection-count')).toContainText('已选 1 张')
   await expect(page.getByRole('button', { name: '修改所选备注' })).toBeVisible()
@@ -585,6 +592,7 @@ test('exports all 17 reviewed images with format-specific counts and readable UT
     buffer: Buffer.concat([imageBytes, Buffer.from(name)]),
   })))
   await expect(page.locator('.review-view .heading-count')).toHaveText('17')
+  await page.locator('.review-image-open').first().click()
 
   for (let index = 0; index < imageNames.length; index += 1) {
     await page.locator('#site-select').selectOption('S1')
@@ -688,6 +696,7 @@ test('warns about missing Camtrap DP requirements but allows export', async ({ p
   await page.getByRole('button', { name: '影像审核' }).click()
   const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
   await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
+  await page.locator('.review-image-open').first().click()
   await page.locator('#site-select').selectOption('S1')
   await page.locator('input[aria-label="拍摄时间"]').fill('')
   await page.locator('#taxon-name').fill('雪豹')

@@ -76,7 +76,7 @@ describe('review workspace SpeciesNet overlay confidence', () => {
       workspace.applySpeciesSuggestion(selected, candidate)
 
       expect(workspace.detectionOverlayLabel(selected)).toBe('目标1 · 雪豹 / Snow leopard 52%')
-      expect(workspace.detectionOverlayLabel(other)).toBe('目标2 · Leopard 74%')
+      expect(workspace.detectionOverlayLabel(other)).toBe('目标2 · 豹 / Leopard 74%')
 
       workspace.form.englishName = 'Leopard'
       await nextTick()
@@ -84,7 +84,7 @@ describe('review workspace SpeciesNet overlay confidence', () => {
 
       workspace.form.category = 'person'
       expect(workspace.detectionOverlayLabel(selected)).not.toContain('%')
-      expect(workspace.detectionOverlayLabel(other)).toBe('目标2 · Leopard 74%')
+      expect(workspace.detectionOverlayLabel(other)).toBe('目标2 · 豹 / Leopard 74%')
 
       workspace.form.category = 'animal'
       other.annotation = {
@@ -484,31 +484,65 @@ describe('review workspace record updates', () => {
     }
   })
 
-  it('confirms before rerunning detection over active edits or target drafts', async () => {
-    const projectId = 'detection-drafts-rerun-project'
-    const record = makeRecord('detection-drafts-rerun-image', projectId, {
-      detections: [
-        { id: 'target-1', bbox: [0.05, 0.1, 0.4, 0.8], category: 'animal' },
-        { id: 'target-2', bbox: [0.55, 0.15, 0.95, 0.85], category: 'animal' },
-      ],
-      status: 'detected',
+  it('preserves frame annotations and metadata when rerunning detection', async () => {
+    const projectId = 'preserve-detection-annotations-project'
+    const record = makeRecord('preserve-detection-annotations-image', projectId, {
+      cameraId: 'CAM-01',
+      captureTime: '2025-07-12T08:30:00',
+      siteId: 'S1',
+      detections: [{
+        id: 'target-1',
+        bbox: [0.05, 0.1, 0.45, 0.8],
+        category: 'animal',
+        speciesNetConfidence: 0.7,
+        annotation: {
+          verified: true,
+          category: 'animal',
+          taxonName: '雪豹',
+          englishName: 'Snow leopard',
+          scientificName: 'Panthera uncia',
+          count: 2,
+          annotatedBy: '审核员',
+          annotatedAt: '2025-07-12T08:35:00.000Z',
+        },
+      }],
+      status: 'reviewed',
     })
     await saveImages([record])
     const { workspace, stop } = createWorkspace([record], projectId)
-    const confirm = vi.fn(() => false)
-    vi.stubGlobal('window', { confirm })
+    vi.stubGlobal('window', { wildSiftDesktop: undefined })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      detections: [{
+        bbox: [0.08, 0.12, 0.48, 0.82],
+        category: 'animal',
+        speciesNetConfidence: 0.91,
+        speciesPrediction: {
+          label: 'wild boar',
+          confidence: 0.91,
+          scientificName: 'Sus scrofa',
+          taxonRank: 'species',
+          source: 'classifier',
+        },
+      }],
+    }), { status: 200 })))
 
     try {
-      workspace.form.taxonName = '未保存的雪豹'
-      await workspace.runDetection([record])
-      expect(confirm).toHaveBeenCalledOnce()
-      expect(workspace.form.taxonName).toBe('未保存的雪豹')
-
-      workspace.selectDetection(1)
+      const file = new File(['jpeg'], record.fileName, { type: 'image/jpeg' })
+      await workspace.onFilesSelected({
+        target: { files: [file], value: 'selected' } as unknown as HTMLInputElement,
+      } as unknown as Event)
       await workspace.runDetection([record])
 
-      expect(confirm).toHaveBeenCalledTimes(2)
-      expect(workspace.detectionReviewStatus(record, record.detections[0]!)).toBe('未保存')
+      const saved = (await listImages(projectId))[0]
+      expect(saved?.cameraId).toBe('CAM-01')
+      expect(saved?.captureTime).toBe('2025-07-12T08:30:00')
+      expect(saved?.siteId).toBe('S1')
+      expect(saved?.detections).toHaveLength(1)
+      expect(saved?.detections[0]?.annotation?.taxonName).toBe('雪豹')
+      expect(saved?.detections[0]?.annotation?.scientificName).toBe('Panthera uncia')
+      expect(saved?.detections[0]?.annotation?.count).toBe(2)
+      expect(saved?.detections[0]?.speciesPrediction?.scientificName).toBe('Sus scrofa')
+      expect(saved?.status).toBe('reviewed')
     } finally {
       vi.unstubAllGlobals()
       stop()

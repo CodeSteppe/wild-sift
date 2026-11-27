@@ -507,15 +507,16 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
 
         <section v-else-if="view === 'review'" class="review-view">
           <div class="review-topline">
-            <div><div class="eyebrow"><span class="eyebrow-dot"></span> REVIEW WORKSPACE</div><h1>影像审核 <span class="heading-count">{{ filteredRecords.length }}</span></h1></div>
-            <div class="review-tools">
-              <div class="review-view-toggle" role="group" aria-label="审核视图">
-                <button type="button" :class="{ selected: reviewLayout === 'single' }" :aria-pressed="reviewLayout === 'single'" @click="reviewLayout = 'single'">单张</button>
-                <button type="button" :class="{ selected: reviewLayout === 'list' }" :aria-pressed="reviewLayout === 'list'" @click="reviewLayout = 'list'">照片墙</button>
+            <div class="review-heading">
+              <div><div class="eyebrow"><span class="eyebrow-dot"></span> REVIEW WORKSPACE</div><h1>影像审核 <span class="heading-count">{{ filteredRecords.length }}</span></h1></div>
+              <div class="review-heading-actions">
+                <button v-if="reviewLayout === 'single'" type="button" class="button button-outline button-small review-back-button" :disabled="busy" @click="reviewLayout = 'list'">← 返回照片墙</button>
               </div>
+            </div>
+            <div class="review-tools">
               <button class="button button-outline button-small" :disabled="busy" @click="imageInput?.click()">＋ 添加影像</button>
               <button class="button button-outline button-small" :disabled="busy" @click="directoryInput?.click()">▤ 选择文件夹</button>
-              <button v-if="reviewLayout === 'single'" class="button button-dark button-small" :disabled="!filteredRecords.length || busy" @click="runDetection(filteredRecords.filter(record => !isImageReviewed(record)))">▷ 批量运行检测</button>
+              <button class="button button-dark button-small" :disabled="!filteredRecords.length || busy" @click="runDetection(filteredRecords.filter(record => !isImageReviewed(record)))">▷ 进行全量检测</button>
             </div>
           </div>
           <input ref="imageInput" class="visually-hidden" type="file" accept=".jpg,.jpeg,image/jpeg" multiple @change="onFilesSelected" />
@@ -681,13 +682,13 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                   <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small v-if="currentRecord.detections.length > 1">当前目标 {{ selectedDetectionIndex === null ? '—' : selectedDetectionIndex + 1 }} / {{ currentRecord.detections.length }}</small><small v-else-if="!currentRecord.detections.length">{{ currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !hasImageSource(currentRecord)" @click="runDetection()">↻</button></div>
                   <div v-if="form.category === 'animal' && (speciesPredictions.length || speciesCandidatePredictions.length)" class="species-predictions">
                     <div v-for="(detection, index) in speciesPredictions" :key="index" class="species-prediction-row">
-                      <div><b>{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>综合 · {{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
+                      <div><b :title="bilingualSpeciesName(detection.speciesPrediction)">{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>综合 · {{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
                       <button @click="applySpeciesSuggestion(detection)">填入标注</button>
                     </div>
                     <div v-if="speciesCandidatePredictions.length" class="species-candidate-group">
                       <small class="field-hint">分类器原始物种候选；未经过层级合并，分数不可与综合置信度直接比较。</small>
                       <div v-for="(item, index) in speciesCandidatePredictions" :key="index" class="species-prediction-row">
-                        <div><b>{{ bilingualSpeciesName(item.candidate) }}</b><small>{{ item.candidate.taxonRank || '物种候选' }} · 原始分 {{ confidencePercent(item.candidate.confidence) }}</small></div>
+                        <div><b :title="bilingualSpeciesName(item.candidate)">{{ bilingualSpeciesName(item.candidate) }}</b><small>{{ item.candidate.taxonRank || '物种候选' }} · 原始分 {{ confidencePercent(item.candidate.confidence) }}</small></div>
                         <button @click="applySpeciesSuggestion(item.detection, item.candidate)">填入标注</button>
                       </div>
                     </div>

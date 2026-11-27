@@ -571,7 +571,7 @@ export function useReviewWorkspace({
     selectedSpeciesCandidate.value = null
     selectedDetectionId.value = null
     currentIndex.value = 0
-    reviewMode.value = 'single'
+    reviewMode.value = 'list'
     reviewListPage.value = 0
     selectedReviewImageIds.value = []
     query.value = ''
@@ -831,6 +831,7 @@ export function useReviewWorkspace({
       : -1
     currentIndex.value = selectedIndex >= 0 ? selectedIndex : 0
     view.value = 'review'
+    reviewMode.value = 'list'
     const persistenceNote = window.wildSiftDesktop
       ? '应用只保存本机路径，原图仍在原位置。'
       : '原图不会上传或写入数据库。'
@@ -1143,6 +1144,54 @@ export function useReviewWorkspace({
     notify(`已更新 ${updated.length} 条影像的备注。`)
   }
 
+  function detectionBoxIoU(a: Detection['bbox'], b: Detection['bbox']): number {
+    const intersectionWidth = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]))
+    const intersectionHeight = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
+    const intersection = intersectionWidth * intersectionHeight
+    const areaA = Math.max(0, a[2] - a[0]) * Math.max(0, a[3] - a[1])
+    const areaB = Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1])
+    const union = areaA + areaB - intersection
+    return union > 0 ? intersection / union : 0
+  }
+
+  function matchDetectionBoxes(
+    oldDetections: Detection[],
+    newDetections: Detection[],
+  ): Map<number, number> {
+    const matches = new Map<number, number>()
+    if (oldDetections.length === 1 && newDetections.length === 1) {
+      matches.set(0, 0)
+      return matches
+    }
+
+    const candidates: { newIndex: number; oldIndex: number; iou: number }[] = []
+    newDetections.forEach((newDetection, newIndex) => {
+      oldDetections.forEach((oldDetection, oldIndex) => {
+        candidates.push({
+          newIndex,
+          oldIndex,
+          iou: detectionBoxIoU(oldDetection.bbox, newDetection.bbox),
+        })
+      })
+    })
+
+    candidates.sort((a, b) =>
+      b.iou - a.iou
+      || a.newIndex - b.newIndex
+      || a.oldIndex - b.oldIndex,
+    )
+    const usedNew = new Set<number>()
+    const usedOld = new Set<number>()
+    for (const candidate of candidates) {
+      if (candidate.iou < 0.1) break
+      if (usedNew.has(candidate.newIndex) || usedOld.has(candidate.oldIndex)) continue
+      usedNew.add(candidate.newIndex)
+      usedOld.add(candidate.oldIndex)
+      matches.set(candidate.newIndex, candidate.oldIndex)
+    }
+    return matches
+  }
+
   async function runDetection(targets: ImageRecord[] = currentRecord.value ? [currentRecord.value] : []): Promise<void> {
     if (!targets.length) return
     if (busy.value) {
@@ -1150,22 +1199,6 @@ export function useReviewWorkspace({
       return
     }
     const activeRecord = currentRecord.value
-    const activeDetectionIndex = selectedDetectionIndex.value
-    const hasUnsavedActiveAnnotation = (record: ImageRecord): boolean => {
-      if (record.id !== activeRecord?.id) return false
-      return activeDetectionIndex === null
-        ? hasUnsavedAnnotationChanges(record)
-        : hasUnsavedDetectionChanges(record, activeDetectionIndex)
-    }
-    const willDiscardAnnotations = targets.some((record) =>
-      record.detections.some((detection) => detection.annotation?.verified)
-      || hasDetectionDrafts(record)
-      || hasUnsavedActiveAnnotation(record),
-    )
-    if (
-      willDiscardAnnotations
-      && !window.confirm('重新运行检测会替换检测框，并清除已有的框级标注和当前未保存的标注修改。是否继续？')
-    ) return
     if (activeRecord && targets.some((record) => record.id === activeRecord.id)) {
       storeImageMetadataDraft(activeRecord)
     }
@@ -1208,12 +1241,19 @@ export function useReviewWorkspace({
             && confidence >= speciesConfidenceThreshold.value
         }).map((detection) => ({ ...detection, id: crypto.randomUUID() }))
         const updated = await persistImageUpdate(record.id, (latest) => {
+          const matches = matchDetectionBoxes(latest.detections, detections)
           const nextRecord = {
             ...latest,
-            annotation: latest.annotation?.isFalseTrigger && detections.length
-              ? null
-              : latest.annotation,
-            detections,
+            annotation: latest.annotation,
+            detections: detections.map((detection, newIndex) => {
+              const oldIndex = matches.get(newIndex)
+              const oldDetection = oldIndex === undefined ? undefined : latest.detections[oldIndex]
+              return {
+                ...detection,
+                id: oldDetection?.id ?? detection.id,
+                annotation: oldDetection?.annotation,
+              }
+            }),
           }
           return {
             ...nextRecord,
@@ -1225,9 +1265,34 @@ export function useReviewWorkspace({
           detectionProgress.value += 1
           continue
         }
+        const oldDetections = record.detections
+        const oldDrafts = new Map<number, DetectionAnnotation>()
+        const oldAutoDrafts = new Set<number>()
+        const oldReviewedAutoDrafts = new Set<number>()
+        oldDetections.forEach((detection, oldIndex) => {
+          const key = detectionDraftKey(record, detection, oldIndex)
+          const draft = detectionDrafts.get(key)
+          if (draft) oldDrafts.set(oldIndex, draft)
+          if (autoDetectionDraftKeys.has(key)) oldAutoDrafts.add(oldIndex)
+          if (reviewedAutoDetectionDraftKeys.has(key)) oldReviewedAutoDrafts.add(oldIndex)
+        })
         clearDetectionDrafts(record.id)
+        const matches = matchDetectionBoxes(oldDetections, updated.detections)
+        matches.forEach((oldIndex, newIndex) => {
+          const draft = oldDrafts.get(oldIndex)
+          if (!draft) return
+          const detection = updated.detections[newIndex]
+          if (!detection) return
+          const draftKey = detectionDraftKey(updated, detection, newIndex)
+          detectionDrafts.set(draftKey, draft)
+          if (oldAutoDrafts.has(oldIndex)) autoDetectionDraftKeys.add(draftKey)
+          if (oldReviewedAutoDrafts.has(oldIndex)) reviewedAutoDetectionDraftKeys.add(draftKey)
+        })
         const draftTimestamp = new Date().toISOString()
         detections.forEach((detection, detectionIndex) => {
+          const matchedDetection = updated.detections[detectionIndex]
+          if (matchedDetection?.annotation?.verified) return
+          if (updated.annotation?.verified && !updated.annotation.isFalseTrigger) return
           const prediction = detection.speciesPrediction
           const confidence = speciesNetConfidence(detection)
           if (
