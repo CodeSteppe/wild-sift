@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type Ref } from 'vue'
-import { deleteImageRecord, updateImageRecord as updateStoredImageRecord } from '../db'
+import { deleteImageRecords, updateImageRecord as updateStoredImageRecord } from '../db'
 import { messageOf } from '../errorMessage'
 import { makeImageRecord } from '../parsing'
 import { isDetectionReviewed, isImageReviewed } from '../observationState'
@@ -11,6 +11,35 @@ const detectionCategoryNames: Record<Detection['category'], string> = {
   animal: '动物 / animal',
   person: '人员 / person',
   vehicle: '车辆 / vehicle',
+}
+const REVIEW_LIST_PAGE_SIZE = 24
+
+interface ImportedImageSource {
+  file: File
+  path: string
+  localFilePath?: string
+  sha256: string
+}
+
+function normalizeImagePath(filePath: string): string {
+  return filePath.replaceAll('\\', '/').toLowerCase()
+}
+
+async function sha256ArrayBuffer(data: ArrayBuffer): Promise<string> {
+  const subtle = globalThis.crypto?.subtle
+  if (!subtle) throw new Error('当前运行环境不支持 SHA-256 指纹计算。')
+  const digest = await subtle.digest('SHA-256', data)
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function sha256File(file: File): Promise<string> {
+  return sha256ArrayBuffer(await file.arrayBuffer())
+}
+
+async function sha256Bytes(bytes: Uint8Array): Promise<string> {
+  const data = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(data).set(bytes)
+  return sha256ArrayBuffer(data)
 }
 
 interface UseReviewWorkspaceOptions {
@@ -42,10 +71,15 @@ export function useReviewWorkspace({
 }: UseReviewWorkspaceOptions) {
   const localFiles = new Map<string, File>()
   const detectionDrafts = reactive(new Map<string, DetectionAnnotation>())
+  const autoDetectionDraftKeys = new Set<string>()
+  const reviewedAutoDetectionDraftKeys = new Set<string>()
   const imageMetadataDrafts = new Map<string, ImageMetadataDraft>()
   let skipDraftCaptureForImageId: string | null = null
   let previewRequest = 0
   const currentIndex = ref(0)
+  const reviewMode = ref<'single' | 'list'>('single')
+  const reviewListPage = ref(0)
+  const selectedReviewImageIds = ref<string[]>([])
   const query = ref('')
   const filterMode = ref('all')
   const cameraFilter = ref('')
@@ -60,6 +94,7 @@ export function useReviewWorkspace({
   const imageCanvasSize = ref({ width: 0, height: 0 })
   const fileVersion = ref(0)
   const currentFileUrl = ref('')
+  const reviewThumbnailUrls = ref(new Map<string, string>())
   const currentImageAspectRatio = ref<number | null>(null)
   const speciesConfidenceThreshold = ref(0.65)
   const selectedSpeciesCandidate = ref<{
@@ -154,6 +189,20 @@ export function useReviewWorkspace({
   }
   const filteredRecords = computed(() => records.value.filter((record) => matchesReviewFilters(record)))
   const siteBindingTargets = computed(() => records.value.filter((record) => matchesReviewFilters(record, false)))
+  const reviewListPageCount = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / REVIEW_LIST_PAGE_SIZE)))
+  const reviewListRecords = computed(() => {
+    const page = Math.min(reviewListPage.value, reviewListPageCount.value - 1)
+    const start = page * REVIEW_LIST_PAGE_SIZE
+    return filteredRecords.value.slice(start, start + REVIEW_LIST_PAGE_SIZE)
+  })
+  const reviewThumbnailKey = computed(() => view.value === 'review' && reviewMode.value === 'list'
+    ? `${fileVersion.value}:${reviewListRecords.value.map((record) => record.id).join('|')}`
+    : '')
+  const selectedReviewRecords = computed(() => filteredRecords.value.filter(
+    (record) => selectedReviewImageIds.value.includes(record.id),
+  ))
+  const reviewListPageSelected = computed(() => reviewListRecords.value.length > 0
+    && reviewListRecords.value.every((record) => selectedReviewImageIds.value.includes(record.id)))
   const currentRecord = computed(() => filteredRecords.value[currentIndex.value] ?? null)
   const speciesPredictions = computed(() => {
     const detection = selectedDetection.value
@@ -262,9 +311,11 @@ export function useReviewWorkspace({
       !detection
       || (!force && !hasUnsavedDetectionChanges(record, detectionIndex))
     ) return
+    const key = detectionDraftKey(record, detection, detectionIndex)
+    if (autoDetectionDraftKeys.has(key)) reviewedAutoDetectionDraftKeys.add(key)
     const isAnimal = form.category === 'animal'
     const isFalseTrigger = form.category === 'false-trigger'
-    detectionDrafts.set(detectionDraftKey(record, detection, detectionIndex), {
+    detectionDrafts.set(key, {
       verified: false,
       category: form.category,
       taxonName: isAnimal ? form.taxonName.trim() || undefined : undefined,
@@ -278,9 +329,20 @@ export function useReviewWorkspace({
     })
   }
 
+  function markAutoDetectionDraftReviewed(record: ImageRecord, detectionIndex: number): void {
+    const detection = record.detections[detectionIndex]
+    if (!detection) return
+    const key = detectionDraftKey(record, detection, detectionIndex)
+    if (autoDetectionDraftKeys.has(key)) reviewedAutoDetectionDraftKeys.add(key)
+  }
+
   function clearDetectionDrafts(recordId: string): void {
     for (const key of detectionDrafts.keys()) {
-      if (key.startsWith(`${recordId}:`)) detectionDrafts.delete(key)
+      if (key.startsWith(`${recordId}:`)) {
+        detectionDrafts.delete(key)
+        autoDetectionDraftKeys.delete(key)
+        reviewedAutoDetectionDraftKeys.delete(key)
+      }
     }
   }
 
@@ -306,6 +368,7 @@ export function useReviewWorkspace({
   function selectDetection(index: number, record = currentRecord.value): void {
     const detection = record?.detections[index]
     if (!record || !detection) return
+    markAutoDetectionDraftReviewed(record, index)
     const currentIndex = selectedDetectionIndex.value
     if (record.id === currentRecord.value?.id && currentIndex !== index) {
       if (currentIndex !== null) {
@@ -427,8 +490,44 @@ export function useReviewWorkspace({
     })
   })
 
+  let reviewThumbnailRequest = 0
+  watch(reviewThumbnailKey, () => {
+    const request = ++reviewThumbnailRequest
+    for (const url of reviewThumbnailUrls.value.values()) URL.revokeObjectURL(url)
+    reviewThumbnailUrls.value = new Map()
+    if (view.value !== 'review' || reviewMode.value !== 'list') return
+
+    let failureReported = false
+    for (const record of reviewListRecords.value) {
+      void loadImageBlob(record).then((image) => {
+        if (!image) return
+        const url = URL.createObjectURL(image)
+        if (request !== reviewThumbnailRequest) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        const nextUrls = new Map(reviewThumbnailUrls.value)
+        nextUrls.set(record.id, url)
+        reviewThumbnailUrls.value = nextUrls
+      }).catch((error: unknown) => {
+        if (request !== reviewThumbnailRequest || failureReported) return
+        failureReported = true
+        showError(`无法读取列表影像「${record.fileName}」：${messageOf(error)}`)
+      })
+    }
+  })
+
   watch([filterMode, query, cameraFilter, siteFilter, speciesFilter, startDateFilter, endDateFilter], () => {
     currentIndex.value = 0
+    reviewListPage.value = 0
+    selectedReviewImageIds.value = []
+  })
+
+  watch(filteredRecords, (visibleRecords) => {
+    const pageCount = Math.max(1, Math.ceil(visibleRecords.length / REVIEW_LIST_PAGE_SIZE))
+    reviewListPage.value = Math.min(reviewListPage.value, pageCount - 1)
+    const visibleIds = new Set(visibleRecords.map((record) => record.id))
+    selectedReviewImageIds.value = selectedReviewImageIds.value.filter((id) => visibleIds.has(id))
   })
 
   watch(imageCanvasElement, (element) => {
@@ -447,6 +546,9 @@ export function useReviewWorkspace({
     imageCanvasResizeObserver?.disconnect()
     imageCanvasResizeObserver = null
     if (currentFileUrl.value) URL.revokeObjectURL(currentFileUrl.value)
+    reviewThumbnailRequest += 1
+    for (const url of reviewThumbnailUrls.value.values()) URL.revokeObjectURL(url)
+    reviewThumbnailUrls.value.clear()
   })
 
   function resetForm(): void {
@@ -469,6 +571,9 @@ export function useReviewWorkspace({
     selectedSpeciesCandidate.value = null
     selectedDetectionId.value = null
     currentIndex.value = 0
+    reviewMode.value = 'single'
+    reviewListPage.value = 0
+    selectedReviewImageIds.value = []
     query.value = ''
     siteFilter.value = ''
     cameraFilter.value = ''
@@ -483,12 +588,7 @@ export function useReviewWorkspace({
       skipDraftCaptureForImageId = currentRecord.value.id
     }
     for (const imageId of deletedIds) localFiles.delete(imageId)
-    for (const imageId of deletedIds) {
-      imageMetadataDrafts.delete(imageId)
-      for (const key of detectionDrafts.keys()) {
-        if (key.startsWith(`${imageId}:`)) detectionDrafts.delete(key)
-      }
-    }
+    for (const imageId of deletedIds) clearRecordDrafts(imageId)
     failedDetectionIds.value = failedDetectionIds.value.filter((imageId) => !deletedIds.has(imageId))
   }
 
@@ -509,13 +609,22 @@ export function useReviewWorkspace({
       return
     }
     if (!currentProject.value || files.length === 0) return
+    const projectId = currentProject.value.id
     const validFiles = files.filter((file) => /\.(jpe?g)$/i.test(file.name) || file.type === 'image/jpeg')
     if (!validFiles.length) {
       showError('没有找到 JPG/JPEG 影像。')
       return
     }
-    const sources: { file: File; path: string; localFilePath?: string }[] = []
+    const sources: ImportedImageSource[] = []
     for (const file of validFiles) {
+      let sha256: string
+      try {
+        sha256 = await sha256File(file)
+      } catch (error) {
+        showError(`无法计算影像「${file.name}」的 SHA-256 指纹：${messageOf(error)}`)
+        return
+      }
+
       let localFilePath: string | undefined
       if (window.wildSiftDesktop) {
         try {
@@ -533,40 +642,190 @@ export function useReviewWorkspace({
         file,
         path: file.webkitRelativePath || file.name,
         localFilePath,
+        sha256,
       })
     }
 
+    if (currentProject.value?.id !== projectId) {
+      showError('影像处理期间项目已切换，未导入影像。')
+      return
+    }
+
     const selectedRecordId = currentRecord.value?.id
-    const known = new Map(records.value.map((record) => [record.filePath.toLowerCase(), record]))
+    const updates = new Map<string, ImageRecord>()
+    const attachments = new Map<string, File>()
     const additions: ImageRecord[] = []
-    const updates: ImageRecord[] = []
-    let reattached = 0
-    for (const source of sources) {
-      const old = known.get(source.path.toLowerCase())
-      if (old) {
-        localFiles.set(old.id, source.file)
-        if (source.localFilePath && source.localFilePath !== old.localFilePath) {
-          updates.push({ ...old, localFilePath: source.localFilePath })
-        }
-        reattached += 1
-      } else {
-        const record = makeImageRecord(source.file.name, currentProject.value.id, source.path)
-        if (source.localFilePath) record.localFilePath = source.localFilePath
-        additions.push(record)
-        localFiles.set(record.id, source.file)
+    const knownByHash = new Map<string, ImageRecord>()
+    const knownByPath = new Map<string, ImageRecord>()
+    const changedContentSources = new Map<string, ImportedImageSource>()
+    const legacyHashCache = new Map<string, Promise<string | undefined>>()
+    const unavailableLegacyIds = new Set<string>()
+    for (const record of records.value) {
+      if (record.sha256) knownByHash.set(record.sha256, record)
+      knownByPath.set(normalizeImagePath(record.filePath), record)
+    }
+
+    function latestRecord(record: ImageRecord): ImageRecord {
+      return updates.get(record.id) ?? record
+    }
+
+    function setRecordHash(record: ImageRecord, sha256: string): ImageRecord {
+      const current = latestRecord(record)
+      if (current.sha256 === sha256) return current
+      const updated = { ...current, sha256 }
+      updates.set(record.id, updated)
+      knownByHash.set(sha256, updated)
+      return updated
+    }
+
+    async function getLegacyHash(record: ImageRecord): Promise<string | undefined> {
+      const current = latestRecord(record)
+      if (current.sha256) return current.sha256
+      let pending = legacyHashCache.get(record.id)
+      if (!pending) {
+        pending = (async () => {
+          const file = localFiles.get(record.id)
+          if (file) return sha256File(file)
+          if (!current.localFilePath || !window.wildSiftDesktop) return undefined
+          return sha256Bytes(await window.wildSiftDesktop.readImage(current.localFilePath))
+        })()
+        legacyHashCache.set(record.id, pending)
+      }
+      try {
+        return await pending
+      } catch {
+        unavailableLegacyIds.add(record.id)
+        return undefined
       }
     }
-    fileVersion.value += 1
-    if (additions.length || updates.length) {
-      if (!await persistImages([...updates, ...additions])) {
-        for (const record of additions) localFiles.delete(record.id)
+
+    let reattached = 0
+    function attachSource(record: ImageRecord, source: ImportedImageSource): void {
+      const current = latestRecord(record)
+      const updated: ImageRecord = {
+        ...current,
+        sha256: current.sha256 ?? source.sha256,
+        ...(source.localFilePath ? { localFilePath: source.localFilePath } : {}),
+      }
+      if (updated.sha256 !== current.sha256 || updated.localFilePath !== current.localFilePath) {
+        updates.set(record.id, updated)
+      }
+      knownByHash.set(source.sha256, updates.get(record.id) ?? updated)
+      attachments.set(record.id, source.file)
+      reattached += 1
+    }
+
+    function addSource(source: ImportedImageSource): void {
+      const record = makeImageRecord(source.file.name, projectId, source.path)
+      record.sha256 = source.sha256
+      if (source.localFilePath) record.localFilePath = source.localFilePath
+      additions.push(record)
+      knownByHash.set(source.sha256, record)
+      knownByPath.set(normalizeImagePath(source.path), record)
+      attachments.set(record.id, source.file)
+    }
+
+    for (const source of sources) {
+      const identical = knownByHash.get(source.sha256)
+      if (identical) {
+        attachSource(identical, source)
+        continue
+      }
+      if (changedContentSources.has(source.sha256)) continue
+
+      const sourcePath = normalizeImagePath(source.path)
+      const pathMatch = knownByPath.get(sourcePath)
+      if (pathMatch) {
+        let old = latestRecord(pathMatch)
+        let oldHash = old.sha256
+        if (!oldHash) {
+          oldHash = await getLegacyHash(old)
+          if (oldHash) old = setRecordHash(old, oldHash)
+        }
+        if (!oldHash) {
+          old = setRecordHash(old, source.sha256)
+          attachSource(old, source)
+        } else if (oldHash === source.sha256) {
+          attachSource(old, source)
+        } else {
+          changedContentSources.set(source.sha256, source)
+        }
+        continue
+      }
+
+      const legacyCandidates = records.value.filter((record) => {
+        const current = latestRecord(record)
+        return !current.sha256
+          && current.fileName.toLowerCase() === source.file.name.toLowerCase()
+          && normalizeImagePath(current.filePath) !== sourcePath
+      })
+      let contentMatch: ImageRecord | undefined
+      for (const candidate of legacyCandidates) {
+        const legacyHash = await getLegacyHash(candidate)
+        if (!legacyHash) {
+          unavailableLegacyIds.add(candidate.id)
+          continue
+        }
+        const updatedCandidate = setRecordHash(candidate, legacyHash)
+        if (legacyHash === source.sha256) {
+          contentMatch = updatedCandidate
+          break
+        }
+      }
+      if (contentMatch) {
+        attachSource(contentMatch, source)
+      } else {
+        addSource(source)
+      }
+    }
+
+    let skippedChangedContent = 0
+    if (changedContentSources.size) {
+      const shouldImportChangedContent = window.confirm(
+        `发现 ${changedContentSources.size} 张影像与已有记录路径相同，但文件内容不同。是否作为新影像导入？旧记录及其标注会保留。`,
+      )
+      if (shouldImportChangedContent) {
+        for (const source of changedContentSources.values()) {
+          const identical = knownByHash.get(source.sha256)
+          if (identical) attachSource(identical, source)
+          else addSource(source)
+        }
+      } else {
+        skippedChangedContent = changedContentSources.size
+      }
+    }
+
+    if (currentProject.value?.id !== projectId) {
+      showError('影像处理期间项目已切换，未导入影像。')
+      return
+    }
+
+    const currentRecordsById = new Map(records.value.map((record) => [record.id, record]))
+    const updatedRecords = [...updates.entries()].flatMap(([imageId, staged]) => {
+      const current = currentRecordsById.get(imageId)
+      if (!current) return []
+      return [{
+        ...current,
+        sha256: staged.sha256 ?? current.sha256,
+        localFilePath: staged.localFilePath ?? current.localFilePath,
+      }]
+    })
+    if (additions.length || updatedRecords.length) {
+      if (!await persistImages([...updatedRecords, ...additions])) return
+      if (currentProject.value?.id !== projectId) {
+        showError('影像已保存到开始导入时的项目，但项目已切换；重新打开原项目即可查看。')
         return
       }
-      const updatedById = new Map([...updates, ...additions].map((record) => [record.id, record]))
+      const updatedById = new Map([...updatedRecords, ...additions].map((record) => [record.id, record]))
       records.value = [...records.value.map((record) => updatedById.get(record.id) ?? record), ...additions]
         .sort((a, b) => (a.captureTime || '').localeCompare(b.captureTime || ''))
-      projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
+      projectStats.value[projectId] = { images: records.value.length, reviewed: reviewedRecords.value }
     }
+    for (const [imageId, file] of attachments) {
+      if (records.value.some((record) => record.id === imageId)) localFiles.set(imageId, file)
+    }
+    fileVersion.value += 1
+
     const selectedIndex = reattached && selectedRecordId
       ? filteredRecords.value.findIndex((record) => record.id === selectedRecordId)
       : -1
@@ -575,13 +834,20 @@ export function useReviewWorkspace({
     const persistenceNote = window.wildSiftDesktop
       ? '应用只保存本机路径，原图仍在原位置。'
       : '原图不会上传或写入数据库。'
-    if (reattached) {
-      notify(additions.length
-        ? `已重新关联 ${reattached} 张影像，并新增 ${additions.length} 张；${persistenceNote}`
-        : `已重新关联 ${reattached} 张影像，可恢复预览；${persistenceNote}`)
-    } else {
-      notify(`${validFiles.length} 张影像已载入；${persistenceNote}`)
+    let summary = reattached
+      ? additions.length
+        ? `已按内容指纹重新关联 ${reattached} 张影像，并新增 ${additions.length} 张`
+        : `已按内容指纹重新关联 ${reattached} 张影像，可恢复预览`
+      : additions.length
+        ? `${additions.length} 张影像已载入`
+        : '没有新增影像'
+    if (skippedChangedContent) {
+      summary += `；已跳过 ${skippedChangedContent} 张内容变化的影像，旧记录和标注保留`
     }
+    if (unavailableLegacyIds.size) {
+      summary += `；${unavailableLegacyIds.size} 条旧记录无法读取原图补算指纹，未能确认部分跨路径重复`
+    }
+    notify(`${summary}；${persistenceNote}`)
   }
 
   async function reattachCurrentImage(event: Event): Promise<void> {
@@ -605,22 +871,29 @@ export function useReviewWorkspace({
     }
 
     try {
+      const sha256 = await sha256File(file)
       let localFilePath: string | undefined
       if (window.wildSiftDesktop) {
         localFilePath = window.wildSiftDesktop.getPathForFile(file)
         if (!localFilePath) throw new Error(`无法读取影像「${file.name}」的本机路径。`)
       }
+      if (
+        record.sha256
+        && record.sha256 !== sha256
+        && !window.confirm('所选文件的内容与当前影像记录不同。继续关联会保留原有标注并更新指纹，是否继续？')
+      ) return
       const updated: ImageRecord = {
         ...record,
         fileName: file.name,
         filePath: file.webkitRelativePath || file.name,
+        sha256,
         localFilePath,
       }
       if (!await persistImages([updated])) return
       localFiles.set(record.id, file)
       records.value = records.value.map((item) => item.id === record.id ? updated : item)
       fileVersion.value += 1
-      notify(`已将「${file.name}」重新关联到现有影像记录；原有标注和检测结果已保留。`)
+      notify(`已将「${file.name}」重新关联到现有影像记录；原有标注和检测结果已保留，SHA-256 指纹已更新。`)
     } catch (error) {
       showError(`重新关联影像失败：${messageOf(error)}`)
     } finally {
@@ -662,6 +935,7 @@ export function useReviewWorkspace({
       return
     }
     if (detectionIndex !== null) {
+      markAutoDetectionDraftReviewed(record, detectionIndex)
       storeDetectionDraft(record, detectionIndex, true)
     }
     storeImageMetadataDraft(record)
@@ -701,8 +975,11 @@ export function useReviewWorkspace({
     const updated = await persistImageUpdate(record.id, (latest) => {
       if (detectionIndex !== null) {
         const detections = latest.detections.map((detection, index) => {
-          const draft = detectionDrafts.get(detectionDraftKey(latest, detection, index))
-          if (draft) {
+          const draftKey = detectionDraftKey(latest, detection, index)
+          const draft = detectionDrafts.get(draftKey)
+          const shouldCommitDraft = draft
+            && (!autoDetectionDraftKeys.has(draftKey) || reviewedAutoDetectionDraftKeys.has(draftKey))
+          if (draft && shouldCommitDraft) {
             return {
               ...detection,
               id: detection.id ?? crypto.randomUUID(),
@@ -743,7 +1020,18 @@ export function useReviewWorkspace({
     if (!updated) return
     skipDraftCaptureForImageId = record.id
     records.value = records.value.map((item) => item.id === record.id ? updated : item)
-    clearRecordDrafts(record.id)
+    imageMetadataDrafts.delete(record.id)
+    if (detectionIndex === null || form.category === 'false-trigger') {
+      clearDetectionDrafts(record.id)
+    } else {
+      updated.detections.forEach((detection, index) => {
+        if (!detection.annotation?.verified) return
+        const key = detectionDraftKey(updated, detection, index)
+        detectionDrafts.delete(key)
+        autoDetectionDraftKeys.delete(key)
+        reviewedAutoDetectionDraftKeys.delete(key)
+      })
+    }
     if (currentProject.value) {
       projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
     }
@@ -782,8 +1070,8 @@ export function useReviewWorkspace({
       showError('推理队列运行期间不能批量修改标注。')
       return
     }
-    const targets = filteredRecords.value
-    if (!targets.length || !window.confirm(`将筛选出的 ${targets.length} 张影像批量标记为假触发并审核？`)) return
+    const targets = selectedReviewRecords.value
+    if (!targets.length || !window.confirm(`将所选 ${targets.length} 张影像标记为假触发并审核？`)) return
     const timestamp = new Date().toISOString()
     const updated = targets.map((record) => ({
       ...record,
@@ -794,6 +1082,7 @@ export function useReviewWorkspace({
         annotatedBy: form.annotatedBy.trim() || '未填写',
         annotatedAt: timestamp,
       },
+      detections: record.detections.map(({ annotation: _annotation, ...detection }) => detection),
       status: 'reviewed' as const,
     }))
     if (!await persistImages(updated)) return
@@ -810,10 +1099,10 @@ export function useReviewWorkspace({
       showError('推理队列运行期间不能批量修改标注。')
       return
     }
-    const targets = filteredRecords.value.filter((record) =>
+    const targets = selectedReviewRecords.value.filter((record) =>
       record.annotation || record.detections.some((detection) => detection.annotation),
     )
-    if (!targets.length || !window.confirm(`清除筛选结果中 ${targets.length} 张影像的标注？此操作无法撤销。`)) return
+    if (!targets.length || !window.confirm(`清除所选 ${targets.length} 张影像的标注？此操作无法撤销。`)) return
     const updated = targets.map((record) => ({
       ...record,
       annotation: null,
@@ -821,6 +1110,7 @@ export function useReviewWorkspace({
       status: record.detections.length ? 'detected' as const : 'unprocessed' as const,
     }))
     if (!await persistImages(updated)) return
+    for (const record of targets) clearRecordDrafts(record.id)
     records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
     if (currentProject.value) {
       projectStats.value[currentProject.value.id] = { images: records.value.length, reviewed: reviewedRecords.value }
@@ -833,11 +1123,11 @@ export function useReviewWorkspace({
       showError('推理队列运行期间不能批量修改标注。')
       return
     }
-    const targets = filteredRecords.value.filter((record) =>
+    const targets = selectedReviewRecords.value.filter((record) =>
       record.annotation || record.detections.some((detection) => detection.annotation),
     )
     if (!targets.length) return
-    const notes = window.prompt(`为筛选结果中的 ${targets.length} 张影像设置备注：`, '')
+    const notes = window.prompt(`为所选 ${targets.length} 张影像设置备注：`, '')
     if (notes === null) return
     const updated = targets.map((record) => ({
       ...record,
@@ -936,6 +1226,28 @@ export function useReviewWorkspace({
           continue
         }
         clearDetectionDrafts(record.id)
+        const draftTimestamp = new Date().toISOString()
+        detections.forEach((detection, detectionIndex) => {
+          const prediction = detection.speciesPrediction
+          const confidence = speciesNetConfidence(detection)
+          if (
+            detection.category !== 'animal'
+            || !prediction
+            || confidence === undefined
+            || confidence <= speciesConfidenceThreshold.value
+          ) return
+          const draftKey = detectionDraftKey(updated, detection, detectionIndex)
+          detectionDrafts.set(draftKey, {
+            verified: false,
+            category: 'animal',
+            taxonName: chineseSpeciesName(prediction) || undefined,
+            englishName: englishSpeciesName(prediction) || undefined,
+            scientificName: prediction.scientificName?.trim() || undefined,
+            annotatedBy: '',
+            annotatedAt: draftTimestamp,
+          })
+          autoDetectionDraftKeys.add(draftKey)
+        })
         records.value = records.value.map((item) => item.id === record.id ? updated : item)
       } catch (error) {
         failedDetectionIds.value.push(record.id)
@@ -1037,7 +1349,15 @@ export function useReviewWorkspace({
   function detectionReviewStatus(record: ImageRecord, detection: Detection): string {
     if (record.annotation?.isFalseTrigger) return '影像已标为空拍'
     const index = record.detections.indexOf(detection)
-    if (index >= 0 && detectionDrafts.has(detectionDraftKey(record, detection, index))) return '未保存'
+    if (index >= 0) {
+      const key = detectionDraftKey(record, detection, index)
+      if (index === selectedDetectionIndex.value && hasUnsavedDetectionChanges(record, index)) return '未保存'
+      if (detectionDrafts.has(key)) {
+        return autoDetectionDraftKeys.has(key) && !reviewedAutoDetectionDraftKeys.has(key)
+          ? '待人工审核'
+          : '未保存'
+      }
+    }
     if (index === selectedDetectionIndex.value && hasUnsavedDetectionChanges(record, index)) return '未保存'
     if (detection.annotation?.verified && detection.annotation.category === 'false-trigger') return '已标记误检'
     if (detection.annotation?.verified) return '已独立标注'
@@ -1111,7 +1431,34 @@ export function useReviewWorkspace({
     if (!recordId) return
     const index = filteredRecords.value.findIndex((record) => record.id === recordId)
     if (index >= 0) currentIndex.value = index
+    reviewMode.value = 'single'
     view.value = 'review'
+  }
+
+  function openReviewImage(recordId: string): void {
+    goToRecord(recordId)
+  }
+
+  function toggleReviewImageSelection(imageId: string): void {
+    if (busy.value) return
+    selectedReviewImageIds.value = selectedReviewImageIds.value.includes(imageId)
+      ? selectedReviewImageIds.value.filter((id) => id !== imageId)
+      : [...selectedReviewImageIds.value, imageId]
+  }
+
+  function toggleReviewListPageSelection(): void {
+    if (busy.value) return
+    const pageIds = reviewListRecords.value.map((record) => record.id)
+    if (reviewListPageSelected.value) {
+      const currentPageIds = new Set(pageIds)
+      selectedReviewImageIds.value = selectedReviewImageIds.value.filter((id) => !currentPageIds.has(id))
+      return
+    }
+    selectedReviewImageIds.value = [...new Set([...selectedReviewImageIds.value, ...pageIds])]
+  }
+
+  function setReviewListPage(page: number): void {
+    reviewListPage.value = Math.max(0, Math.min(page, reviewListPageCount.value - 1))
   }
 
   function updateImageAspectRatio(event: Event): void {
@@ -1157,29 +1504,58 @@ export function useReviewWorkspace({
     return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
   }
 
+  async function removeImageRecords(imageIds: string[]): Promise<boolean> {
+    const project = currentProject.value
+    const deletedIds = [...new Set(imageIds)].filter((id) => records.value.some((record) => record.id === id))
+    if (!project || !deletedIds.length) return false
+    const currentRecordId = currentRecord.value?.id
+    const previousIndex = currentIndex.value
+
+    try {
+      await deleteImageRecords(deletedIds)
+    } catch (error) {
+      showError(`删除影像记录失败：${messageOf(error)}`)
+      return false
+    }
+
+    forgetImageSources(deletedIds)
+    const deletedIdSet = new Set(deletedIds)
+    records.value = records.value.filter((record) => !deletedIdSet.has(record.id))
+    selectedReviewImageIds.value = selectedReviewImageIds.value.filter((id) => !deletedIdSet.has(id))
+    const nextIndex = currentRecordId
+      ? filteredRecords.value.findIndex((record) => record.id === currentRecordId)
+      : -1
+    currentIndex.value = nextIndex >= 0
+      ? nextIndex
+      : Math.max(0, Math.min(previousIndex, filteredRecords.value.length - 1))
+    reviewListPage.value = Math.min(reviewListPage.value, reviewListPageCount.value - 1)
+    projectStats.value[project.id] = { images: records.value.length, reviewed: reviewedRecords.value }
+    return true
+  }
+
+  async function deleteSelectedImages(): Promise<void> {
+    if (busy.value) {
+      showError('推理队列运行期间不能删除影像。')
+      return
+    }
+    const targets = selectedReviewRecords.value
+    if (!targets.length || !window.confirm(`删除所选 ${targets.length} 张影像的本地记录、检测结果和标注吗？原始影像文件不会被删除。`)) return
+    if (await removeImageRecords(targets.map((record) => record.id))) {
+      notify(`已删除 ${targets.length} 张影像记录；原始影像文件未删除。`)
+    }
+  }
+
   async function deleteCurrentImage(): Promise<void> {
     const record = currentRecord.value
-    const project = currentProject.value
-    if (!record || !project) return
+    if (!record) return
     if (busy.value) {
       showError('推理任务运行期间不能删除影像。')
       return
     }
     if (!window.confirm(`确定删除「${record.fileName}」的本地记录、检测结果和标注吗？原始影像文件不会被删除。`)) return
-
-    try {
-      await deleteImageRecord(record.id)
-    } catch (error) {
-      showError(`删除影像记录失败：${messageOf(error)}`)
-      return
+    if (await removeImageRecords([record.id])) {
+      notify('影像记录及其检测结果和标注已删除；原始影像文件未删除。')
     }
-
-    localFiles.delete(record.id)
-    failedDetectionIds.value = failedDetectionIds.value.filter((id) => id !== record.id)
-    records.value = records.value.filter((item) => item.id !== record.id)
-    currentIndex.value = Math.max(0, Math.min(currentIndex.value, filteredRecords.value.length - 1))
-    projectStats.value[project.id] = { images: records.value.length, reviewed: reviewedRecords.value }
-    notify('影像记录及其检测结果和标注已删除；原始影像文件未删除。')
   }
 
   function confidencePercent(value: number): string {
@@ -1224,6 +1600,7 @@ export function useReviewWorkspace({
     currentImageAspectRatio,
     currentIndex,
     currentRecord,
+    reviewThumbnailUrls,
     detectionCancelled,
     detectionOverlayHeight,
     detectionOverlayLabel,
@@ -1236,6 +1613,7 @@ export function useReviewWorkspace({
     detectionTotal,
     detectorUrl,
     deleteCurrentImage,
+    deleteSelectedImages,
     directoryInput,
     failedDetectionIds,
     forgetImageSources,
@@ -1253,8 +1631,14 @@ export function useReviewWorkspace({
     markImageFalseTrigger,
     onFilesDropped,
     onFilesSelected,
+    openReviewImage,
     pendingRecords,
     query,
+    reviewLayout: reviewMode,
+    reviewListPage,
+    reviewListPageCount,
+    reviewListPageRecords: reviewListRecords,
+    reviewListPageSelected,
     resetReviewState,
     reviewedRecords,
     runDetection,
@@ -1262,6 +1646,11 @@ export function useReviewWorkspace({
     reattachInput,
     selectedDetectionIndex,
     selectDetection,
+    selectedReviewImageIds,
+    selectedReviewRecords,
+    setReviewListPage,
+    toggleReviewImageSelection,
+    toggleReviewListPageSelection,
     saveAnnotation,
     siteFilter,
     speciesConfidenceThreshold,

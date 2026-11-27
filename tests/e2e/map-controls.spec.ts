@@ -39,7 +39,7 @@ test('creates a project and exercises the map control toolbar', async ({ page })
   await expect(heroActions.getByRole('button', { name: /新建项目/ })).toBeVisible()
   await expect(heroActions.getByRole('button', { name: /导入项目备份/ })).toBeVisible()
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('E2E Survey')
+  await page.getByLabel('项目名称').fill('E2E Survey')
   const yearField = page.locator('.project-modal input[type="number"]')
   await yearField.fill('')
   await page.locator('.project-modal button[type="submit"]').click()
@@ -73,7 +73,7 @@ test('creates a project and exercises the map control toolbar', async ({ page })
 test('imports, annotates, replaces from backup, and exports valid data packages', async ({ page }, testInfo) => {
   await page.goto('/')
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('Export validation')
+  await page.getByLabel('项目名称').fill('Export validation')
   await page.locator('.project-modal select').first().selectOption('Z')
   await page.locator('.project-modal input[type="file"]').setInputFiles({
     name: 'sites.csv',
@@ -119,7 +119,7 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
   await page.locator('.review-view input[type="file"]').first().setInputFiles({
     name: 'CAM01_20250410090000.JPG',
     mimeType: 'image/jpeg',
-    buffer: imageBytes,
+    buffer: Buffer.concat([imageBytes, Buffer.from('second-image-content')]),
   })
   await expect(page.locator('.review-view .heading-count')).toHaveText('2')
   await page.locator('input[accept=".json,application/json"]').setInputFiles({

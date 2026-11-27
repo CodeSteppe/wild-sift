@@ -77,7 +77,7 @@ test('annotates multiple detections independently and exports one observation pe
 
   await page.goto('/')
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('Multiple detections')
+  await page.getByLabel('项目名称').fill('Multiple detections')
   await page.locator('.project-modal select').first().selectOption('Z')
   await page.locator('.project-modal input[type="file"]').setInputFiles({
     name: 'sites.csv',
@@ -243,7 +243,7 @@ test('omits single-target controls and excludes stale species names for person a
 
   await page.goto('/')
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('Single detection')
+  await page.getByLabel('项目名称').fill('Single detection')
   await page.locator('.project-modal button[type="submit"]').click()
   await page.getByRole('button', { name: '影像审核' }).click()
   const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
@@ -347,7 +347,7 @@ test('marks a false-positive target without excluding real targets from standard
 
   await page.goto('/')
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('False detection review')
+  await page.getByLabel('项目名称').fill('False detection review')
   await page.locator('.project-modal button[type="submit"]').click()
   await page.getByRole('button', { name: '影像审核' }).click()
   const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
@@ -425,10 +425,144 @@ test('marks a false-positive target without excluding real targets from standard
   expect(worksheet).not.toContain('Panthera uncia')
 })
 
+test('paginates the review list, stages high-confidence SpeciesNet labels, and deletes selected images', async ({ page }) => {
+  const origin = 'http://127.0.0.1:4173'
+  const headers = {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Allow-Private-Network': 'true',
+  }
+  await page.route('http://127.0.0.1:8000/api/detect', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 200, headers })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      headers,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        detections: [
+          {
+            bbox: [0.1, 0.1, 0.45, 0.8],
+            category: 'animal',
+            speciesNetConfidence: 0.94,
+            detectorConfidence: 0.98,
+            speciesPrediction: {
+              label: 'snow leopard',
+              confidence: 0.94,
+              scientificName: 'Panthera uncia',
+              taxonRank: 'species',
+              source: 'classifier',
+            },
+          },
+          {
+            bbox: [0.55, 0.1, 0.9, 0.8],
+            category: 'animal',
+            speciesNetConfidence: 0.92,
+            detectorConfidence: 0.96,
+            speciesPrediction: {
+              label: 'wild boar',
+              confidence: 0.92,
+              scientificName: 'Sus scrofa',
+              taxonRank: 'species',
+              source: 'classifier',
+            },
+          },
+        ],
+      }),
+    })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
+  await page.getByLabel('项目名称').fill('Review list workflow')
+  await page.locator('.project-modal button[type="submit"]').click()
+  await page.getByRole('button', { name: '影像审核' }).click()
+
+  const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
+  const imageBytes = await readFile(imagePath)
+  const imageNames = Array.from({ length: 25 }, (_, index) => `reviewed-${String(index).padStart(2, '0')}.jpg`)
+  await page.locator('.review-view input[type="file"]').first().setInputFiles(imageNames.map((name) => ({
+    name,
+    mimeType: 'image/jpeg',
+    buffer: Buffer.concat([imageBytes, Buffer.from(name)]),
+  })))
+  await expect(page.locator('.review-view .heading-count')).toHaveText('25')
+  await expect(page.getByRole('button', { name: '标记所选为空拍' })).toHaveCount(0)
+  await page.getByRole('button', { name: '照片墙', exact: true }).click()
+  await expect(page.locator('.review-image-row')).toHaveCount(24)
+  await expect(page.locator('.review-image-thumb img').first()).toHaveAttribute('src', /^blob:/)
+  await expect(page.locator('.review-list-pagination')).toContainText('第 1 / 2 页')
+  await page.getByRole('button', { name: '下一页' }).click()
+  await expect(page.locator('.review-image-row')).toHaveCount(1)
+  await expect(page.locator('.review-image-open')).toContainText('reviewed-24.jpg')
+  await page.getByRole('button', { name: '上一页' }).click()
+
+  await page.getByRole('checkbox', { name: `选择影像 ${imageNames[0]}` }).check()
+  await page.getByRole('checkbox', { name: `选择影像 ${imageNames[1]}` }).check()
+  await expect(page.locator('.review-list-selection-count')).toContainText('已选 2 张')
+  await expect(page.getByRole('button', { name: '标记所选为空拍' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '修改所选备注' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '清除所选标注' })).toHaveCount(0)
+  await page.getByRole('button', { name: '检测所选' }).click()
+  await expect(page.locator('.detection-progress')).toHaveCount(0)
+  await expect(page.locator('.review-image-row').filter({ hasText: imageNames[0] })).toContainText('2 个检测目标')
+  await expect(page.locator('.review-image-row').filter({ hasText: imageNames[1] })).toContainText('2 个检测目标')
+
+  await page.locator('.review-image-row').filter({ hasText: imageNames[0] }).locator('.review-image-open').click()
+  await expect(page.locator('#taxon-name')).toHaveValue('雪豹')
+  await expect(page.locator('#english-name')).toHaveValue('Snow leopard')
+  await expect(page.locator('#scientific-name')).toHaveValue('Panthera uncia')
+  const targetRows = page.locator('.detection-review-item')
+  await expect(targetRows).toHaveCount(2)
+  await expect(targetRows.nth(0)).toContainText('待人工审核')
+  await expect(targetRows.nth(1)).toContainText('待人工审核')
+  await expect(page.locator('.annotation-panel-header .record-status')).toContainText('待审核')
+  await page.locator('.action-save-later').click()
+  await expect(page.locator('.annotation-panel-header .record-status')).toContainText('待审核')
+  await expect(targetRows.nth(0)).toContainText('已独立标注')
+  await expect(targetRows.nth(1)).toContainText('待人工审核')
+  await targetRows.nth(1).click()
+  await expect(page.locator('#taxon-name')).toHaveValue('野猪')
+  await expect(page.locator('#scientific-name')).toHaveValue('Sus scrofa')
+  await page.locator('.action-save-later').click()
+  await expect(page.locator('.annotation-panel-header .record-status')).toContainText('已审核')
+
+  await page.getByRole('button', { name: '照片墙', exact: true }).click()
+  await page.getByRole('checkbox', { name: `选择影像 ${imageNames[1]}` }).uncheck()
+  await expect(page.locator('.review-list-selection-count')).toContainText('已选 1 张')
+  await expect(page.getByRole('button', { name: '修改所选备注' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '清除所选标注' })).toBeVisible()
+
+  const falseTriggerDialog = page.waitForEvent('dialog').then((dialog) => dialog.accept())
+  await page.getByRole('button', { name: '标记所选为空拍' }).click()
+  await falseTriggerDialog
+  await expect(page.locator('.review-image-row').filter({ hasText: imageNames[0] })).toContainText('已审核')
+  await expect(page.locator('.review-image-row').filter({ hasText: imageNames[1] })).toContainText('待审核')
+
+  const notesDialog = page.waitForEvent('dialog').then((dialog) => dialog.accept('批量检查备注'))
+  await page.getByRole('button', { name: '修改所选备注' }).click()
+  await notesDialog
+  const clearDialog = page.waitForEvent('dialog').then((dialog) => dialog.accept())
+  await page.getByRole('button', { name: '清除所选标注' }).click()
+  await clearDialog
+  await expect(page.locator('.review-image-row').filter({ hasText: imageNames[0] })).toContainText('待审核')
+
+  const deleteDialog = page.waitForEvent('dialog').then((dialog) => dialog.accept())
+  await page.getByRole('button', { name: '删除所选' }).click()
+  await deleteDialog
+  await expect(page.locator('.review-view .heading-count')).toHaveText('24')
+  await expect(page.locator('.review-image-row')).toHaveCount(24)
+  await expect(page.locator('.review-image-row').filter({ hasText: imageNames[0] })).toHaveCount(0)
+  expect((await readFile(imagePath)).byteLength).toBeGreaterThan(0)
+})
+
 test('exports all 17 reviewed images with format-specific counts and readable UTF-8 fields', async ({ page }, testInfo) => {
   await page.goto('/')
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('17-image export check')
+  await page.getByLabel('项目名称').fill('17-image export check')
   await page.locator('.project-modal select').first().selectOption('Z')
   await page.locator('.project-modal input[type="file"]').setInputFiles({
     name: 'sites.csv',
@@ -447,7 +581,7 @@ test('exports all 17 reviewed images with format-specific counts and readable UT
   await page.locator('.review-view input[type="file"]').first().setInputFiles(imageNames.map((name) => ({
     name,
     mimeType: 'image/jpeg',
-    buffer: imageBytes,
+    buffer: Buffer.concat([imageBytes, Buffer.from(name)]),
   })))
   await expect(page.locator('.review-view .heading-count')).toHaveText('17')
 
@@ -540,7 +674,7 @@ test('exports all 17 reviewed images with format-specific counts and readable UT
 test('warns about missing Camtrap DP requirements but allows export', async ({ page }, testInfo) => {
   await page.goto('/')
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill('Missing Camtrap fields')
+  await page.getByLabel('项目名称').fill('Missing Camtrap fields')
   await page.locator('.project-modal input[type="file"]').setInputFiles({
     name: 'sites.csv',
     mimeType: 'text/csv',

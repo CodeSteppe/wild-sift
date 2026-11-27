@@ -44,7 +44,15 @@ export async function saveImages(records: ImageRecord[]): Promise<void> {
 }
 
 export async function deleteImageRecord(imageId: string): Promise<void> {
-  await (await database).delete('images', imageId)
+  await deleteImageRecords([imageId])
+}
+
+export async function deleteImageRecords(imageIds: string[]): Promise<void> {
+  const ids = [...new Set(imageIds)]
+  if (!ids.length) return
+  const db = await database
+  const tx = db.transaction('images', 'readwrite')
+  await Promise.all([...ids.map((imageId) => tx.store.delete(imageId)), tx.done])
 }
 
 export async function listImages(projectId: string): Promise<ImageRecord[]> {

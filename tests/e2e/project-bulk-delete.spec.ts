@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 async function createProject(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
-  await page.getByPlaceholder('例如：2025 年秋季兽类监测').fill(name)
+  await page.getByLabel('项目名称').fill(name)
   await page.locator('.project-modal button[type="submit"]').click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
   await page.locator('.project-switcher').click()

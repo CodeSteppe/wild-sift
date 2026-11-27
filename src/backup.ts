@@ -33,6 +33,10 @@ function isOptionalString(value: unknown): boolean {
   return value === undefined || isString(value)
 }
 
+function isOptionalSha256(value: unknown): boolean {
+  return value === undefined || (typeof value === 'string' && /^[a-f\d]{64}$/i.test(value))
+}
+
 function isOptionalNullableString(value: unknown): boolean {
   return value === undefined || value === null || isString(value)
 }
@@ -179,6 +183,7 @@ function isImageRecord(value: unknown, projectId: string): value is ImageRecord 
     && value.projectId === projectId
     && isString(value.fileName)
     && isString(value.filePath)
+    && isOptionalSha256(value.sha256)
     && isOptionalString(value.localFilePath)
     && isOptionalString(value.captureTime)
     && isOptionalString(value.cameraId)

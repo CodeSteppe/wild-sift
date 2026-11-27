@@ -18,6 +18,7 @@ const image: ImageRecord = {
   projectId: project.id,
   fileName: 'CAM01.JPG',
   filePath: 'CAM01.JPG',
+  sha256: 'a'.repeat(64),
   localFilePath: '/private/images/CAM01.JPG',
   detections: [{
     bbox: [0.1, 0.2, 0.8, 0.9],
@@ -63,6 +64,15 @@ describe('project backup schema', () => {
     const backup = {
       ...createProjectBackup(project, []),
       images: [{ ...image, projectId: 'another-project' }],
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+  })
+
+  it('rejects invalid SHA-256 fingerprints', () => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      images: [{ ...image, sha256: 'not-a-sha256' }],
     }
 
     expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
