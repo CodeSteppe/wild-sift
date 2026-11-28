@@ -17,3 +17,5 @@ __pycache__/
 .pytest_cache/
 /test-data/wcs-sample-100/
 /test-data/wcs-sample-100.zip
+/test-data/camera-traps-performance-1000/
+/test-data/camera-traps-performance-1000/

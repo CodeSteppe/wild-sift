@@ -135,6 +135,7 @@ const {
   reviewListPageCount,
   reviewListPageRecords,
   reviewListPageSelected,
+  reviewListPageSize,
   reviewThumbnailUrls,
   reviewedRecords,
   runDetection,
@@ -155,9 +156,34 @@ const {
   updateImageAspectRatio,
   visibleDetections,
   setReviewListPage,
+  setReviewListPageSize,
   toggleReviewImageSelection,
   toggleReviewListPageSelection,
 } = review
+
+function handleReviewListPageInput(event: Event): void {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement)) return
+  const pageNumber = Number(input.value)
+  if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
+    input.value = String(reviewListPage.value + 1)
+    return
+  }
+  setReviewListPage(pageNumber - 1)
+  input.value = String(reviewListPage.value + 1)
+}
+
+function handleReviewListPageSizeInput(event: Event): void {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement)) return
+  const pageSize = Number(input.value)
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1) {
+    input.value = String(reviewListPageSize.value)
+    return
+  }
+  setReviewListPageSize(pageSize)
+  input.value = String(reviewListPageSize.value)
+}
 
 const projectActions = useProjectActions({
   projects,
@@ -510,7 +536,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <div class="review-heading">
               <div><div class="eyebrow"><span class="eyebrow-dot"></span> REVIEW WORKSPACE</div><h1>影像审核 <span class="heading-count">{{ filteredRecords.length }}</span></h1></div>
               <div class="review-heading-actions">
-                <button v-if="reviewLayout === 'single'" type="button" class="button button-outline button-small review-back-button" :disabled="busy" @click="reviewLayout = 'list'">← 返回照片墙</button>
+                <button v-if="reviewLayout === 'single'" type="button" class="button button-outline button-small review-back-button" @click="reviewLayout = 'list'">← 返回照片墙</button>
               </div>
             </div>
             <div class="review-tools">
@@ -587,7 +613,17 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <div v-else class="review-list-empty">当前筛选条件下没有影像。</div>
             <div class="review-list-pagination" aria-label="影像列表分页">
               <button class="button button-outline button-small" :disabled="busy || reviewListPage === 0" @click="setReviewListPage(reviewListPage - 1)">上一页</button>
-              <span>第 {{ reviewListPage + 1 }} / {{ reviewListPageCount }} 页 · 共 {{ filteredRecords.length }} 张</span>
+              <label class="review-pagination-field">
+                <span>第</span>
+                <input type="number" min="1" step="1" :max="reviewListPageCount" :value="reviewListPage + 1" :disabled="busy || !filteredRecords.length" aria-label="页码" @change="handleReviewListPageInput" />
+                <span>/ {{ reviewListPageCount }} 页</span>
+              </label>
+              <span>共 {{ filteredRecords.length }} 张</span>
+              <label class="review-pagination-field">
+                <span>每页</span>
+                <input class="review-pagination-size-input" type="number" min="1" step="1" :value="reviewListPageSize" :disabled="busy" aria-label="每页影像数" @change="handleReviewListPageSizeInput" />
+                <span>张</span>
+              </label>
               <button class="button button-outline button-small" :disabled="busy || reviewListPage >= reviewListPageCount - 1" @click="setReviewListPage(reviewListPage + 1)">下一页</button>
             </div>
           </div>

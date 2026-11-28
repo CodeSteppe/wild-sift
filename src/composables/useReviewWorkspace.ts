@@ -79,6 +79,7 @@ export function useReviewWorkspace({
   const currentIndex = ref(0)
   const reviewMode = ref<'single' | 'list'>('single')
   const reviewListPage = ref(0)
+  const reviewListPageSize = ref(REVIEW_LIST_PAGE_SIZE)
   const selectedReviewImageIds = ref<string[]>([])
   const query = ref('')
   const filterMode = ref('all')
@@ -189,11 +190,11 @@ export function useReviewWorkspace({
   }
   const filteredRecords = computed(() => records.value.filter((record) => matchesReviewFilters(record)))
   const siteBindingTargets = computed(() => records.value.filter((record) => matchesReviewFilters(record, false)))
-  const reviewListPageCount = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / REVIEW_LIST_PAGE_SIZE)))
+  const reviewListPageCount = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / reviewListPageSize.value)))
   const reviewListRecords = computed(() => {
     const page = Math.min(reviewListPage.value, reviewListPageCount.value - 1)
-    const start = page * REVIEW_LIST_PAGE_SIZE
-    return filteredRecords.value.slice(start, start + REVIEW_LIST_PAGE_SIZE)
+    const start = page * reviewListPageSize.value
+    return filteredRecords.value.slice(start, start + reviewListPageSize.value)
   })
   const reviewThumbnailKey = computed(() => view.value === 'review' && reviewMode.value === 'list'
     ? `${fileVersion.value}:${reviewListRecords.value.map((record) => record.id).join('|')}`
@@ -524,7 +525,7 @@ export function useReviewWorkspace({
   })
 
   watch(filteredRecords, (visibleRecords) => {
-    const pageCount = Math.max(1, Math.ceil(visibleRecords.length / REVIEW_LIST_PAGE_SIZE))
+    const pageCount = Math.max(1, Math.ceil(visibleRecords.length / reviewListPageSize.value))
     reviewListPage.value = Math.min(reviewListPage.value, pageCount - 1)
     const visibleIds = new Set(visibleRecords.map((record) => record.id))
     selectedReviewImageIds.value = selectedReviewImageIds.value.filter((id) => visibleIds.has(id))
@@ -1523,7 +1524,14 @@ export function useReviewWorkspace({
   }
 
   function setReviewListPage(page: number): void {
+    if (!Number.isSafeInteger(page)) return
     reviewListPage.value = Math.max(0, Math.min(page, reviewListPageCount.value - 1))
+  }
+
+  function setReviewListPageSize(pageSize: number): void {
+    if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize === reviewListPageSize.value) return
+    reviewListPageSize.value = pageSize
+    reviewListPage.value = 0
   }
 
   function updateImageAspectRatio(event: Event): void {
@@ -1704,6 +1712,7 @@ export function useReviewWorkspace({
     reviewListPageCount,
     reviewListPageRecords: reviewListRecords,
     reviewListPageSelected,
+    reviewListPageSize,
     resetReviewState,
     reviewedRecords,
     runDetection,
@@ -1714,6 +1723,7 @@ export function useReviewWorkspace({
     selectedReviewImageIds,
     selectedReviewRecords,
     setReviewListPage,
+    setReviewListPageSize,
     toggleReviewImageSelection,
     toggleReviewListPageSelection,
     saveAnnotation,

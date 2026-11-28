@@ -84,7 +84,7 @@ button:disabled { cursor: not-allowed !important; opacity: .48; }
 .local-status { display: flex; align-items: center; gap: 8px; color: #79867e; font-size: 11px; }
 .local-status i, .live-pill i, .export-ready i { width: 6px; height: 6px; box-shadow: 0 0 0 3px #e4efe3; }
 .icon-button, .user-chip { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #e6ebe5; border-radius: 9px; background: #fff; color: #58675e; font-size: 14px; cursor: pointer; }
-.sidebar-toggle { width: 28px; height: 28px; position: absolute; z-index: 2; top: 22px; right: -14px; display: grid; place-items: center; border: 1px solid #d8e1d8; border-radius: 50%; background: #fff; box-shadow: 0 2px 7px #17291d24; color: #49624d; font-size: 19px; cursor: pointer; transition: background .15s, border-color .15s; }
+.sidebar-toggle { width: 28px; height: 28px; position: absolute; z-index: 2; top: 22px; right: -14px; display: grid; place-items: center; border: 1px solid #d8e1d8; border-radius: 50%; background: #fff; box-shadow: 0 2px 7px #17291d24; color: #49624d; font-size: 19px; line-height: 1; cursor: pointer; transition: background .15s, border-color .15s; }
 .sidebar-toggle:hover { border-color: #9fb6a0; background: #f3f7f1; }
 .user-chip { border: 0; border-radius: 50%; background: #dbe7d4; color: #416246; font-size: 11px; font-weight: 700; }
 .page-content { max-width: 1360px; margin: 0 auto; padding: 39px 42px 25px; }
@@ -384,7 +384,10 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
 .review-image-summary { color: #718176; }
 .review-image-detections { color: #849087; }
 .review-list-empty { padding: 44px 12px; border: 1px dashed #dfe6dd; border-radius: 8px; color: #8b978e; font-size: 12px; text-align: center; }
-.review-list-pagination { display: flex; align-items: center; justify-content: center; gap: 11px; padding: 7px 0 16px; color: #849087; font-size: 11px; }
+.review-list-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 11px; padding: 7px 0 16px; color: #849087; font-size: 11px; }
+.review-pagination-field { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.review-pagination-field input { width: 54px; height: 28px; padding: 0 4px; border: 1px solid #edf0ec; border-radius: 6px; background: #fff; color: #768279; font: inherit; text-align: center; }
+.review-pagination-field .review-pagination-size-input { width: 64px; }
 .map-page, .quality-page, .export-page { max-width: 1270px; padding-top: 37px; }
 .page-title-row { align-items: center; margin-bottom: 24px; }
 .page-title-row h1 { margin: 8px 0 6px; font-size: 25px; }
