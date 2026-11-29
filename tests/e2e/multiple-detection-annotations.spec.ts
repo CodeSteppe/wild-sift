@@ -501,7 +501,7 @@ test('paginates the review list, stages high-confidence SpeciesNet labels, and d
   const pageNumberInput = page.getByLabel('页码')
   const pageSizeInput = page.getByLabel('每页影像数')
   await expect(pageNumberInput).toHaveValue('1')
-  await expect(pageSizeInput).toHaveValue('24')
+  await expect(pageSizeInput).toHaveValue('20')
   await pageSizeInput.fill('10')
   await pageSizeInput.blur()
   await expect(page.locator('.review-image-row')).toHaveCount(10)

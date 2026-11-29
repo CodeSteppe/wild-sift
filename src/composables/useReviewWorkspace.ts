@@ -12,7 +12,7 @@ const detectionCategoryNames: Record<Detection['category'], string> = {
   person: '人员 / person',
   vehicle: '车辆 / vehicle',
 }
-const REVIEW_LIST_PAGE_SIZE = 24
+const REVIEW_LIST_PAGE_SIZE = 20
 
 interface ImportedImageSource {
   file: File
