@@ -170,6 +170,8 @@ h1 em { color: #638369; font-style: normal; }
 .project-meta-strip .danger-text { margin-left: auto; color: #a96e61; }
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 17px 0; }
 .stat-card { min-height: 114px; position: relative; overflow: hidden; padding: 14px 16px; border: 1px solid #e6ebe4; border-radius: 9px; background: #fff; }
+.stat-card-action { display: block; width: 100%; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.stat-card-action:hover { border-color: #b6c8b7; box-shadow: 0 5px 14px rgba(38, 53, 45, .08); transform: translateY(-1px); }
 .stat-card-dark { border-color: #2c4938; background: #304d3b; color: white; }
 .stat-label, .stat-card > small { display: block; color: #8a968e; font-size: 11px; }
 .stat-card-dark .stat-label, .stat-card-dark > small { color: #c1d0c3; }

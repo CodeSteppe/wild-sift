@@ -185,6 +185,12 @@ function handleReviewListPageSizeInput(event: Event): void {
   input.value = String(reviewListPageSize.value)
 }
 
+function openReviewFromStat(filter: 'all' | 'reviewed' | 'pending'): void {
+  review.resetReviewState()
+  filterMode.value = filter
+  view.value = 'review'
+}
+
 const projectActions = useProjectActions({
   projects,
   currentProject,
@@ -497,10 +503,10 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <button class="text-button danger-text" @click="deleteCurrentProject">删除项目</button>
           </div>
           <div class="stats-grid">
-            <article class="stat-card stat-card-dark"><span class="stat-label">影像总数</span><b>{{ records.length.toLocaleString() }}</b><small>本地影像记录</small><span class="stat-decor">▧</span></article>
-            <article class="stat-card"><span class="stat-label">已完成审核</span><b>{{ reviewedRecords.toLocaleString() }}</b><small>{{ records.length ? `${Math.round(reviewedRecords / records.length * 100)}% 完成率` : '导入影像后开始审核' }}</small><span class="stat-decor green-decor">✓</span></article>
-            <article class="stat-card"><span class="stat-label">等待审核</span><b>{{ pendingRecords.toLocaleString() }}</b><small>待人工复核</small><span class="stat-decor amber-decor">◷</span></article>
-            <article class="stat-card"><span class="stat-label">位点数量</span><b>{{ currentProject.sites.length.toLocaleString() }}</b><small>已配置调查点位</small><span class="stat-decor blue-decor">⌖</span></article>
+            <button type="button" class="stat-card stat-card-dark stat-card-action" @click="openReviewFromStat('all')"><span class="stat-label">影像总数</span><b>{{ records.length.toLocaleString() }}</b><small>本地影像记录</small><span class="stat-decor">▧</span></button>
+            <button type="button" class="stat-card stat-card-action" @click="openReviewFromStat('reviewed')"><span class="stat-label">已完成审核</span><b>{{ reviewedRecords.toLocaleString() }}</b><small>{{ records.length ? `${Math.round(reviewedRecords / records.length * 100)}% 完成率` : '导入影像后开始审核' }}</small><span class="stat-decor green-decor">✓</span></button>
+            <button type="button" class="stat-card stat-card-action" @click="openReviewFromStat('pending')"><span class="stat-label">等待审核</span><b>{{ pendingRecords.toLocaleString() }}</b><small>待人工复核</small><span class="stat-decor amber-decor">◷</span></button>
+            <button type="button" class="stat-card stat-card-action" @click="view = 'map'"><span class="stat-label">位点数量</span><b>{{ currentProject.sites.length.toLocaleString() }}</b><small>已配置调查点位</small><span class="stat-decor blue-decor">⌖</span></button>
           </div>
 
           <div class="overview-grid">
