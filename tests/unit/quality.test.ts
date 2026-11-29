@@ -37,6 +37,40 @@ describe('findQualityIssues', () => {
     expect(issues).not.toContainEqual(expect.objectContaining({ type: 'metadata' }))
   })
 
+  it('reports the site id for project-level coordinate and deployment issues', () => {
+    const projectWithInvalidSite: Project = {
+      ...project,
+      sites: [{
+        siteId: 'S1',
+        siteName: 'Site 1',
+        lon: 181,
+        lat: 30,
+        habitat: '',
+        deploymentStart: '',
+        deploymentEnd: '',
+      }],
+    }
+
+    const issues = findQualityIssues([], projectWithInvalidSite)
+
+    expect(issues).toContainEqual(expect.objectContaining({ type: 'site', siteId: 'S1' }))
+    expect(issues).toContainEqual(expect.objectContaining({ type: 'deployment', siteId: 'S1' }))
+  })
+
+  it('reports missing camera ids as actionable record-level metadata issues', () => {
+    expect(findQualityIssues([{ ...record, cameraId: '' }], project))
+      .toContainEqual(expect.objectContaining({ type: 'camera', recordId: record.id }))
+  })
+
+  it('checks future timestamps against the requested quality-check time', () => {
+    const capture = { ...record, captureTime: '2025-07-12T08:00:00Z' }
+
+    expect(findQualityIssues([capture], project, new Date('2025-07-11T00:00:00Z')))
+      .toContainEqual(expect.objectContaining({ type: 'time', recordId: record.id }))
+    expect(findQualityIssues([capture], project, new Date('2025-07-14T00:00:00Z')))
+      .not.toContainEqual(expect.objectContaining({ type: 'time', recordId: record.id }))
+  })
+
   it('flags missing deployment links for reviewed blank images', () => {
     const blankRecord: ImageRecord = {
       ...record,

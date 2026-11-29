@@ -575,6 +575,7 @@ export function useReviewWorkspace({
     reviewMode.value = 'list'
     reviewListPage.value = 0
     selectedReviewImageIds.value = []
+    filterMode.value = 'all'
     query.value = ''
     siteFilter.value = ''
     cameraFilter.value = ''
@@ -1495,8 +1496,10 @@ export function useReviewWorkspace({
 
   function goToRecord(recordId?: string): void {
     if (!recordId) return
+    resetReviewState()
     const index = filteredRecords.value.findIndex((record) => record.id === recordId)
-    if (index >= 0) currentIndex.value = index
+    if (index < 0) return
+    currentIndex.value = index
     reviewMode.value = 'single'
     view.value = 'review'
   }

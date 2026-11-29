@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { saveImages, saveProject } from './db'
 import { messageOf } from './errorMessage'
-import { findQualityIssues } from './quality'
+import { isValidTimezoneOffset } from './parsing'
+import { findQualityIssues, type QualityIssue } from './quality'
 import { bilingualSpeciesName, chineseSpeciesName } from './speciesNames'
 import { isImageReviewed } from './observationState'
 import { DEFAULT_MAP_MAX_ZOOM, useOfflineMap } from './composables/useOfflineMap'
@@ -21,6 +22,8 @@ const loading = ref(true)
 const notice = ref('')
 const errorMessage = ref('')
 const showProjectForm = ref(false)
+const showProjectTimezoneModal = ref(false)
+const projectTimezoneDraft = ref('')
 const siteFileInput = ref<HTMLInputElement | null>(null)
 const modalSiteFileInput = ref<HTMLInputElement | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
@@ -161,6 +164,29 @@ const {
   toggleReviewListPageSelection,
 } = review
 
+function openProjectTimezoneSettings(): void {
+  if (!currentProject.value) return
+  projectTimezoneDraft.value = currentProject.value.timezoneOffset ?? ''
+  showProjectTimezoneModal.value = true
+}
+
+async function saveProjectTimezone(): Promise<void> {
+  const project = currentProject.value
+  if (!project) return
+  const input = projectTimezoneDraft.value.trim()
+  const timezoneOffset = input.toUpperCase() === 'Z' ? 'Z' : input
+  if (timezoneOffset && !isValidTimezoneOffset(timezoneOffset)) {
+    showError('时区格式无效，请填写 Z 或 ±HH:MM（例如 +08:00）。')
+    return
+  }
+  const updatedProject = { ...project, timezoneOffset: timezoneOffset || undefined }
+  if (!await persistProject(updatedProject)) return
+  currentProject.value = updatedProject
+  projects.value = projects.value.map((item) => item.id === updatedProject.id ? updatedProject : item)
+  showProjectTimezoneModal.value = false
+  notify('项目相机时区已更新。')
+}
+
 function handleReviewListPageInput(event: Event): void {
   const input = event.currentTarget
   if (!(input instanceof HTMLInputElement)) return
@@ -248,8 +274,10 @@ const {
   zoomMapIn,
   zoomMapOut,
 } = mapWorkspace
+const filteredPendingRecords = computed(() => filteredRecords.value.filter((record) => !isImageReviewed(record)))
 const unresolvedRecords = computed(() => records.value.filter((record) => !record.captureTime || !record.cameraId))
-const qualityIssues = computed(() => findQualityIssues(records.value, currentProject.value))
+const qualityCheckedAt = ref(new Date())
+const qualityIssues = computed(() => findQualityIssues(records.value, currentProject.value, qualityCheckedAt.value))
 const camtrapExportWarnings = computed(() => {
   const reviewedIds = new Set(records.value.filter(isImageReviewed).map((record) => record.id))
   const requiredFieldIssueTypes = new Set(['site', 'deployment', 'timezone', 'metadata'])
@@ -258,6 +286,31 @@ const camtrapExportWarnings = computed(() => {
     && (!issue.recordId || reviewedIds.has(issue.recordId)),
   )
 })
+
+function openQualityIssue(issue: QualityIssue): void {
+  if (issue.recordId) {
+    goToRecord(issue.recordId)
+    return
+  }
+  if (issue.type === 'timezone') {
+    openProjectTimezoneSettings()
+    return
+  }
+  const site = currentProject.value?.sites.find((item) => item.siteId === issue.siteId)
+  if (!site) return
+  view.value = 'map'
+  const coordinatesValid = Number.isFinite(site.lon)
+    && Number.isFinite(site.lat)
+    && Math.abs(site.lon) <= 180
+    && Math.abs(site.lat) <= 90
+  if (coordinatesValid) focusSite(site)
+  else selectedSite.value = site.siteId
+}
+
+function recheckQuality(): void {
+  qualityCheckedAt.value = new Date()
+  notify('质控已重新运行。')
+}
 
 onMounted(async () => {
   await review.checkDesktopDetectorUrl()
@@ -500,6 +553,8 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <span><small>调查负责人</small><b>{{ currentProject.lead || '—' }}</b></span>
             <span><small>项目创建于</small><b>{{ formatDate(currentProject.createdAt) }}</b></span>
             <span><small>位点</small><b>{{ currentProject.sites.length }} 个</b></span>
+            <span><small>相机时区</small><b>{{ currentProject.timezoneOffset || '未设置' }}</b></span>
+            <button class="text-button" @click="openProjectTimezoneSettings">设置时区</button>
             <button class="text-button danger-text" @click="deleteCurrentProject">删除项目</button>
           </div>
           <div class="stats-grid">
@@ -548,7 +603,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <div class="review-tools">
               <button class="button button-outline button-small" :disabled="busy" @click="imageInput?.click()">＋ 添加影像</button>
               <button class="button button-outline button-small" :disabled="busy" @click="directoryInput?.click()">▤ 选择文件夹</button>
-              <button class="button button-dark button-small" :disabled="!filteredRecords.length || busy" @click="runDetection(filteredRecords.filter(record => !isImageReviewed(record)))">▷ 进行全量检测</button>
+              <button class="button button-dark button-small" :disabled="!filteredPendingRecords.length || busy" @click="runDetection(filteredPendingRecords)">▷ 检测未审核影像（{{ filteredPendingRecords.length }}）</button>
             </div>
           </div>
           <input ref="imageInput" class="visually-hidden" type="file" accept=".jpg,.jpeg,image/jpeg" multiple @change="onFilesSelected" />
@@ -811,11 +866,11 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
         </section>
 
         <section v-else-if="view === 'quality'" class="page-content quality-page">
-          <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-dot"></span> DATA QUALITY</div><h1>数据质控</h1><p class="page-intro">在导出前检查元数据完整性、坐标、时间和重复影像。</p></div><button class="button button-outline" @click="notify('质控已重新运行。')">↻ 重新检查</button></div>
+          <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-dot"></span> DATA QUALITY</div><h1>数据质控</h1><p class="page-intro">在导出前检查元数据完整性、坐标、时间和重复影像。</p></div><button class="button button-outline" @click="recheckQuality">↻ 重新检查</button></div>
           <div class="quality-summary"><div class="quality-symbol" :class="{ 'quality-ok': qualityIssues.length === 0 && records.length }">{{ qualityIssues.length ? '!' : '✓' }}</div><div><b>{{ qualityIssues.length ? `${qualityIssues.length} 项需要检查` : records.length ? '当前数据检查通过' : '等待导入数据' }}</b><small>{{ records.length ? `检查了 ${records.length} 条影像记录与 ${currentProject.sites.length} 个位点` : '导入影像或位点清单后会显示检查结果' }}</small></div><span class="quality-count">{{ qualityIssues.length.toString().padStart(2, '0') }} <small>ISSUES</small></span></div>
-          <div class="quality-metrics"><article><span>元数据异常</span><b>{{ unresolvedRecords.length }}</b><small>缺少时间或相机编号</small></article><article><span>缺少位点</span><b>{{ records.filter(record => isImageReviewed(record) && !record.annotation?.isFalseTrigger && !record.siteId).length }}</b><small>已审核的观察记录</small></article><article><span>布设信息缺失</span><b>{{ currentProject.sites.filter(site => !site.deploymentStart || !site.deploymentEnd).length }}</b><small>位点起止时间</small></article><article><span>未来时间</span><b>{{ qualityIssues.filter(issue => issue.type === 'time').length }}</b><small>拍摄时间超过当前日期</small></article></div>
+          <div class="quality-metrics"><article><span>待补元数据影像</span><b>{{ unresolvedRecords.length }}</b><small>缺少时间或相机编号</small></article><article><span>缺少位点</span><b>{{ records.filter(record => isImageReviewed(record) && !record.annotation?.isFalseTrigger && !record.siteId).length }}</b><small>已审核的观察记录</small></article><article><span>布设信息缺失</span><b>{{ currentProject.sites.filter(site => !site.deploymentStart || !site.deploymentEnd).length }}</b><small>位点起止时间</small></article><article><span>未来时间</span><b>{{ qualityIssues.filter(issue => issue.type === 'time').length }}</b><small>拍摄时间超过当前日期</small></article></div>
           <div class="panel issue-panel"><div class="panel-heading"><div><div class="eyebrow muted-eyebrow">REVIEW ITEMS</div><h2>需要关注 <span>{{ qualityIssues.length }}</span></h2></div><span v-if="qualityIssues.length" class="issue-label">建议导出前检查</span></div>
-            <div v-if="qualityIssues.length" class="issue-list"><button v-for="(issue, index) in qualityIssues" :key="`${issue.title}-${index}`" class="issue-row" @click="goToRecord(issue.recordId)"><span class="issue-warning">{{ issue.type === 'duplicate' ? '⧉' : '!' }}</span><span><b>{{ issue.title }}</b><small>{{ issue.detail }}</small></span><span class="issue-type">{{ issue.type === 'metadata' ? '元数据' : issue.type === 'site' ? '位点' : issue.type === 'time' || issue.type === 'timezone' ? '时间' : issue.type === 'deployment' ? '布设' : issue.type === 'taxon' ? '分类' : issue.type === 'empty-run' ? '空拍提示' : '重复' }}</span><span>→</span></button></div>
+            <div v-if="qualityIssues.length" class="issue-list"><button v-for="(issue, index) in qualityIssues" :key="`${issue.title}-${index}`" class="issue-row" @click="openQualityIssue(issue)"><span class="issue-warning">{{ issue.type === 'duplicate' ? '⧉' : '!' }}</span><span><b>{{ issue.title }}</b><small>{{ issue.detail }}</small></span><span class="issue-type">{{ issue.type === 'metadata' ? '元数据' : issue.type === 'camera' ? '相机' : issue.type === 'site' ? '位点' : issue.type === 'time' || issue.type === 'timezone' ? '时间' : issue.type === 'deployment' ? '布设' : issue.type === 'taxon' ? '分类' : issue.type === 'empty-run' ? '空拍提示' : '重复' }}</span><span>→</span></button></div>
             <div v-else class="all-clear"><span>✓</span><b>{{ records.length ? '没有发现需要处理的问题' : '等待影像导入' }}</b><small>{{ records.length ? '你可以继续审核或导出数据。' : '导入影像后会自动检查元数据。' }}</small></div>
           </div>
           <div class="quality-footnote">自动检查仅作提示：连续空拍不阻止导出；请在导出前自行核对物种和坐标基准。</div>
@@ -852,6 +907,14 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
         <div class="modal-field-row"><label class="modal-field"><span>相机时区 <i>导出必需</i></span><select v-model="projectForm.timezoneOffset"><option value="">未知（不猜测）</option><option value="Z">UTC</option><option value="+08:00">UTC+08:00</option><option value="+07:00">UTC+07:00</option><option value="+09:00">UTC+09:00</option><option value="+01:00">UTC+01:00</option><option value="-05:00">UTC-05:00</option><option value="-06:00">UTC-06:00</option></select></label><label class="modal-field"><span>调查设计</span><select v-model="projectForm.samplingDesign"><option value="opportunistic">机会布设</option><option value="targeted">目标物种</option><option value="simpleRandom">简单随机</option><option value="systematicRandom">系统随机</option><option value="clusteredRandom">集群随机</option><option value="experimental">实验设计</option></select></label></div>
         <div class="site-import-row"><div><b>预定义位点</b><small>{{ projectForm.sites.length ? `已载入 ${projectForm.sites.length} 个位点` : 'CSV 可含布设开始 / 结束时间（ISO 8601）' }}</small></div><button type="button" class="button button-outline button-small" @click="modalSiteFileInput?.click()">导入 CSV</button><input ref="modalSiteFileInput" class="visually-hidden" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" @change="loadSiteList" /></div>
         <div class="modal-actions"><button type="button" class="button button-outline" @click="showProjectForm = false">取消</button><button type="submit" class="button button-primary">创建项目 <span>→</span></button></div>
+      </form>
+    </div>
+
+    <div v-if="showProjectTimezoneModal" class="modal-backdrop" @click.self="showProjectTimezoneModal = false">
+      <form class="project-modal timezone-settings-modal" @submit.prevent="saveProjectTimezone">
+        <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> PROJECT SETTINGS</div><h2>设置相机时区</h2><p>用于解释没有时区标记的拍摄和布设时间。</p></div><button type="button" class="modal-close" aria-label="关闭" @click="showProjectTimezoneModal = false">×</button></div>
+        <label class="modal-field"><span>相机时区 <i>导出必需</i></span><input v-model="projectTimezoneDraft" placeholder="如 +08:00、-05:00 或 Z" /><small class="field-hint">留空表示未知；请勿猜测时区。支持 Z 或有效的 UTC 偏移 ±HH:MM。</small></label>
+        <div class="modal-actions"><button type="button" class="button button-outline" @click="showProjectTimezoneModal = false">取消</button><button type="submit" class="button button-primary">保存时区</button></div>
       </form>
     </div>
   </div>

@@ -69,7 +69,7 @@ npm test
 
 Camtrap DP 按真实检测框生成独立的 `observations` 行，各行可共用同一个 `mediaID`，并分别记录物种、数量和边界框；单框误检不会导出为观察，整张影像假触发则导出为 `observationType=blank`。DwC-A 按真实动物检测框生成独立的 Occurrence core 行，再由 Multimedia 扩展将各条记录关联到同一张影像；DwC-A 的标准 Multimedia 扩展没有边界框字段，边界框坐标会以 `bboxX`、`bboxY`、`bboxWidth`、`bboxHeight` 键值写入 `occurrenceRemarks`。历史项目中只有影像级标注的记录继续按原标注导出。
 
-Camtrap DP 1.0.2 要求布设、媒体及观察表包含若干必填字段。若缺少位点、布设起止时间、有效拍摄时间/时区或媒体路径，导出页会显示警告，但仍允许生成文件；此类数据包可能无法通过官方校验器。
+Camtrap DP 1.0.2 要求布设、媒体及观察表包含若干必填字段。若缺少位点、布设起止时间、有效拍摄时间/时区或媒体路径，导出页会显示警告，但仍允许生成文件；此类数据包可能无法通过官方校验器。项目创建后，可在项目概览修改相机时区；质控中的时区问题会直接打开该设置，项目级位点/布设问题会跳转至对应位点地图，影像级问题会打开对应影像。
 
 导出页显示的是已审核影像数，不等于每种格式的行数：Camtrap DP 的 `media.csv` 每张已审核影像一行，`observations.csv` 将整图假触发记为 `blank`、排除单框误检；DwC-A 的 Occurrence 只包含动物观察；Excel 台账按所有已审核观察逐行列出，并包含误检标记。Camtrap DP CSV 和 DwC-A 文本表使用带 UTF-8 BOM 的 UTF-8 编码，便于直接用 Excel 打开中文字段。
 

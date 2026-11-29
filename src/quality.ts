@@ -6,19 +6,39 @@ export interface QualityIssue {
   title: string
   detail: string
   recordId?: string
+  siteId?: string
   type: string
 }
 
-export function findQualityIssues(records: ImageRecord[], project: Project | null): QualityIssue[] {
+export function findQualityIssues(
+  records: ImageRecord[],
+  project: Project | null,
+  checkedAt = new Date(),
+): QualityIssue[] {
   const issues: QualityIssue[] = []
   for (const site of project?.sites ?? []) {
     if (!Number.isFinite(site.lon) || !Number.isFinite(site.lat) || Math.abs(site.lon) > 180 || Math.abs(site.lat) > 90) {
-      issues.push({ title: `位点 ${site.siteName} 坐标无效`, detail: '请检查经纬度是否为 WGS84。', type: 'site' })
+      issues.push({
+        title: `位点 ${site.siteName} 坐标无效`,
+        detail: '请检查经纬度是否为 WGS84。',
+        siteId: site.siteId,
+        type: 'site',
+      })
     }
     if (!site.deploymentStart || !site.deploymentEnd) {
-      issues.push({ title: `位点 ${site.siteName} 缺少布设起止时间`, detail: 'Camtrap DP 布设表要求填写布设开始和结束时间。', type: 'deployment' })
+      issues.push({
+        title: `位点 ${site.siteName} 缺少布设起止时间`,
+        detail: 'Camtrap DP 布设表要求填写布设开始和结束时间。',
+        siteId: site.siteId,
+        type: 'deployment',
+      })
     } else if (!isValidIsoDateTime(site.deploymentStart) || !isValidIsoDateTime(site.deploymentEnd)) {
-      issues.push({ title: `位点 ${site.siteName} 的布设时间格式无效`, detail: '请提供有效的 ISO 8601 日期时间。', type: 'deployment' })
+      issues.push({
+        title: `位点 ${site.siteName} 的布设时间格式无效`,
+        detail: '请提供有效的 ISO 8601 日期时间。',
+        siteId: site.siteId,
+        type: 'deployment',
+      })
     }
   }
   const projectTimezone = project?.timezoneOffset
@@ -35,9 +55,17 @@ export function findQualityIssues(records: ImageRecord[], project: Project | nul
     })
   }
   for (const record of records) {
+    if (!record.cameraId) {
+      issues.push({
+        title: `${record.fileName} 缺少相机编号`,
+        detail: '可在影像审核区补充相机编号。',
+        recordId: record.id,
+        type: 'camera',
+      })
+    }
     if (!record.captureTime) issues.push({ title: `${record.fileName} 缺少拍摄时间`, detail: '文件名规则未识别时间，可在审核区手动补充。', recordId: record.id, type: 'metadata' })
     else if (!isValidIsoDateTime(record.captureTime)) issues.push({ title: `${record.fileName} 拍摄时间格式无效`, detail: '请检查时间是否为有效的 ISO 8601 日期时间。', recordId: record.id, type: 'metadata' })
-    else if (Date.parse(record.captureTime) > Date.now() + 86400000) issues.push({ title: `${record.fileName} 拍摄时间在未来`, detail: record.captureTime, recordId: record.id, type: 'time' })
+    else if (Date.parse(record.captureTime) > checkedAt.getTime() + 86400000) issues.push({ title: `${record.fileName} 拍摄时间在未来`, detail: record.captureTime, recordId: record.id, type: 'time' })
     if (isImageReviewed(record)) {
       if (!record.siteId) {
         issues.push({ title: `${record.fileName} 尚未绑定位点`, detail: 'Camtrap DP 媒体表要求每张已审核影像关联到布设位点。', recordId: record.id, type: 'site' })

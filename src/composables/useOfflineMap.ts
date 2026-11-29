@@ -54,12 +54,14 @@ export function useOfflineMap({
   let pmtilesProtocol: PMTilesProtocol | null = null
   let defaultPMTilesAttempted = false
   let initialMapView: { center: [number, number]; zoom: number } | null = null
+  let pendingFocusSiteId: string | null = null
 
   watch([view, currentProject], async () => {
     if (view.value !== 'map') {
       map?.remove()
       map = null
       initialMapView = null
+      pendingFocusSiteId = null
       return
     }
     await nextTick()
@@ -381,6 +383,11 @@ export function useOfflineMap({
             'circle-stroke-color': '#ffffff',
           },
         })
+        if (pendingFocusSiteId) {
+          const site = sites.value.find((item) => item.siteId === pendingFocusSiteId)
+          pendingFocusSiteId = null
+          if (site) moveToSite(site)
+        }
         map.on('click', 'site-points', (event) => {
           const feature = event.features?.[0]
           const siteId = feature?.properties?.siteId
@@ -411,6 +418,11 @@ export function useOfflineMap({
 
   function focusSite(site: Site): void {
     selectedSite.value = site.siteId
+    if (!map) {
+      pendingFocusSiteId = site.siteId
+      return
+    }
+    pendingFocusSiteId = null
     moveToSite(site)
   }
 
