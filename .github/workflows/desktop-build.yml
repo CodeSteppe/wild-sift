@@ -59,7 +59,7 @@ jobs:
       - name: Download model weights
         run: python -c "import backend.speciesnet_adapter"
       - name: Build installer
-        run: npm run electron:dist -- --${{ matrix.target }}
+        run: npm run electron:dist -- --${{ matrix.target }} --publish never
       - name: Upload unsigned package
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
