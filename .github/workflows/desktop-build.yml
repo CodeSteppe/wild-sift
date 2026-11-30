@@ -22,9 +22,11 @@ jobs:
           - os: macos-latest
             target: mac
             platform: macOS
+            extension: dmg
           - os: windows-latest
             target: win
             platform: Windows
+            extension: exe
     env:
       KAGGLEHUB_CACHE: ${{ github.workspace }}/backend/models/speciesnet
       TORCH_HOME: ${{ github.workspace }}/backend/models
@@ -57,6 +59,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: wild-sift-${{ matrix.target }}-unsigned
-          path: release/
+          path: release/*.${{ matrix.extension }}
           if-no-files-found: error
           retention-days: 7
