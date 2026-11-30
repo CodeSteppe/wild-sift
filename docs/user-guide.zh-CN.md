@@ -1,8 +1,8 @@
-# Wild Sift Electron 桌面版使用说明书
+# Wild Sift 桌面版使用说明书
 
 **适用版本：0.1.0 · Windows 桌面版**
 
-本说明书介绍 Electron 桌面应用的安装、项目管理、影像审核、地图、质控和数据导出。项目列表、概览等截图使用合成演示元数据；照片墙截图中的 20 张照片及单张审核截图中的原图，均来自 `test-data/camera-traps-performance-1000` 性能测试集。源数据集为 [Caltech Camera Traps (LILA)](https://lila.science/datasets/caltech-camera-traps/)，许可为 [CDLA-Permissive 1.0](https://cdla.io/permissive-1-0/)；`manifest.csv` 记录各样本权利人。数据集仅筛选出夜间、近灰度的红外风格照片，不保证每张都由红外传感器拍摄，也不是热成像照片。更多来源与筛选信息见[测试影像说明](../test-data/camera-traps/README.md)。
+本说明书介绍 Wild Sift 桌面应用的安装、项目管理、影像审核、地图、质控和数据导出。
 
 > 桌面版会保存原始影像的本机路径，但不会复制或移动原图。默认推理服务在本机运行；如果手动将服务地址改为远程服务器，运行检测时影像会发送到该服务器。
 
