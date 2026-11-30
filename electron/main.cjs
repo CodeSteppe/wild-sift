@@ -29,6 +29,8 @@ protocol.registerSchemesAsPrivileged([{
 let mainWindow
 let detectorProcess
 let detectorUrl = defaultDetectorUrl
+let detectorStatus = { state: 'loading', message: '正在启动本地推理服务…' }
+let detectorHealthTimer
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -58,6 +60,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
+    if (detectorHealthTimer) clearTimeout(detectorHealthTimer)
     detectorProcess?.kill()
   })
 
@@ -81,6 +84,7 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('wild-sift:detector-url', () => detectorUrl)
+  ipcMain.handle('wild-sift:detector-status', () => detectorStatus)
 }
 
 async function registerAppProtocol() {
@@ -159,11 +163,13 @@ async function startDetector() {
     : path.join(__dirname, '../electron-dist/detector/WildSiftDetector', executableName)
   if (!existsSync(executablePath)) {
     console.warn(`Local detector executable not found: ${executablePath}`)
+    detectorStatus = { state: 'error', message: '未找到本地推理程序。' }
     return
   }
 
   const port = await findAvailablePort()
   detectorUrl = `http://127.0.0.1:${port}`
+  detectorStatus = { state: 'loading', message: '正在加载 SpeciesNet 模型…' }
   const modelsPath = app.isPackaged
     ? path.join(process.resourcesPath, 'models')
     : path.resolve(__dirname, '../backend/models')
@@ -187,6 +193,7 @@ async function startDetector() {
     windowsHide: true,
   })
   detectorProcess = child
+  pollDetectorHealth(port)
 
   for (const [stream, label] of [[child.stdout, 'stdout'], [child.stderr, 'stderr']]) {
     stream.on('data', (chunk) => {
@@ -197,8 +204,38 @@ async function startDetector() {
   }
   child.on('error', (error) => {
     console.error('The local detector process failed to start.', error)
+    detectorStatus = { state: 'error', message: '本地推理进程启动失败。' }
   })
   child.on('exit', (code, signal) => {
-    if (code !== 0) console.error(`The local detector stopped (code ${code}, signal ${signal}).`)
+    console.error(`The local detector stopped (code ${code}, signal ${signal}).`)
+    detectorStatus = { state: 'error', message: '本地推理进程已停止。' }
   })
+}
+
+function pollDetectorHealth(port) {
+  if (detectorHealthTimer) clearTimeout(detectorHealthTimer)
+
+  const poll = async () => {
+    try {
+      const response = await net.fetch(`http://127.0.0.1:${port}/api/health`)
+      if (response.ok) {
+        const health = await response.json()
+        if (health.ok) {
+          detectorStatus = {
+            state: 'ready',
+            message: health.model_version ? `SpeciesNet 已就绪：${health.model_version}` : 'SpeciesNet 已就绪。',
+          }
+          return
+        }
+      }
+    } catch {
+      // The detector process is still starting or its model is loading.
+    }
+
+    if (detectorProcess && detectorProcess.exitCode === null) {
+      detectorHealthTimer = setTimeout(poll, 500)
+    }
+  }
+
+  void poll()
 }

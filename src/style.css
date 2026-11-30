@@ -362,6 +362,12 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
 .progress-track span { height: 100%; display: block; border-radius: inherit; background: #679169; transition: width .2s; }
 .detection-progress button, .failed-banner button { padding: 4px 7px; border: 1px solid #dce7d9; border-radius: 4px; background: white; color: #617d63; font-size: 11px; cursor: pointer; }
 .failed-banner { display: flex; justify-content: space-between; margin-bottom: 8px; padding: 8px 10px; border-radius: 6px; background: #fcf4ef; color: #9b624c; font-size: 11px; }
+.detector-loading-banner { display: flex; align-items: center; gap: 9px; max-width: 1360px; margin: 8px auto 0; padding: 9px 42px; color: #55705a; font-size: 11px; }
+.detector-loading-banner div { display: flex; flex-direction: column; gap: 2px; }
+.detector-loading-banner b { color: #49664c; }
+.detector-loading-banner small { color: #829087; }
+.detector-loading-spinner { width: 14px; height: 14px; flex: 0 0 auto; border: 2px solid #dfe8dc; border-top-color: #66866a; border-radius: 50%; animation: detector-spin .8s linear infinite; }
+@keyframes detector-spin { to { transform: rotate(360deg); } }
 .review-list-view { display: flex; flex-direction: column; gap: 8px; }
 .review-list-toolbar { min-height: 43px; display: flex; align-items: center; gap: 12px; padding: 7px 10px; border: 1px solid #e8ece6; border-radius: 8px; background: #fff; }
 .review-list-select-all, .review-image-select { display: flex; align-items: center; gap: 6px; color: #69776d; font-size: 11px; white-space: nowrap; }

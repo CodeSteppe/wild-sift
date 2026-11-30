@@ -105,6 +105,11 @@ export function useReviewWorkspace({
   } | null>(null)
   const selectedDetectionId = ref<string | null>(null)
   const detectorUrl = ref('http://127.0.0.1:8000')
+  const detectorStatus = ref<{
+    state: 'loading' | 'ready' | 'error'
+    message: string
+  }>({ state: 'loading', message: '正在启动本地推理服务…' })
+  let detectorStatusTimer = 0
   const busy = ref(false)
   const detectionProgress = ref(0)
   const detectionTotal = ref(0)
@@ -543,6 +548,8 @@ export function useReviewWorkspace({
   })
 
   onBeforeUnmount(() => {
+    if (detectorStatusTimer) window.clearInterval(detectorStatusTimer)
+    detectorStatusTimer = 0
     window.removeEventListener('keydown', onKeydown)
     imageCanvasResizeObserver?.disconnect()
     imageCanvasResizeObserver = null
@@ -1196,6 +1203,14 @@ export function useReviewWorkspace({
 
   async function runDetection(targets: ImageRecord[] = currentRecord.value ? [currentRecord.value] : []): Promise<void> {
     if (!targets.length) return
+    if (window.wildSiftDesktop && detectorStatus.value.state === 'loading') {
+      showError('SpeciesNet 模型正在加载，请稍候再运行检测。')
+      return
+    }
+    if (window.wildSiftDesktop && detectorStatus.value.state === 'error') {
+      showError(detectorStatus.value.message)
+      return
+    }
     if (busy.value) {
       showError('当前推理任务尚未结束。')
       return
@@ -1656,6 +1671,26 @@ export function useReviewWorkspace({
     if (!window.wildSiftDesktop) return
     try {
       detectorUrl.value = await window.wildSiftDesktop.getDetectorUrl()
+      detectorStatus.value = await window.wildSiftDesktop.getDetectorStatus()
+      if (detectorStatusTimer) window.clearInterval(detectorStatusTimer)
+      detectorStatusTimer = window.setInterval(async () => {
+        if (!window.wildSiftDesktop) return
+        try {
+          const status = await window.wildSiftDesktop.getDetectorStatus()
+          if (
+            status.state !== detectorStatus.value.state
+            || status.message !== detectorStatus.value.message
+          ) {
+            detectorStatus.value = status
+          }
+          if (status.state !== 'loading') {
+            window.clearInterval(detectorStatusTimer)
+            detectorStatusTimer = 0
+          }
+        } catch {
+          // Keep the last known status until the next explicit check.
+        }
+      }, 500)
     } catch (error) {
       showError(`无法初始化本地推理服务：${messageOf(error)}`)
     }
@@ -1688,6 +1723,7 @@ export function useReviewWorkspace({
     detectionProgress,
     detectionTotal,
     detectorUrl,
+    detectorStatus,
     deleteCurrentImage,
     deleteSelectedImages,
     directoryInput,

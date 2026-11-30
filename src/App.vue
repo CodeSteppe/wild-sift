@@ -19,6 +19,7 @@ const projectStats = ref<ProjectStats>({})
 const sidebarCollapsed = ref(false)
 const view = ref<WorkspaceView>('overview')
 const loading = ref(true)
+const isDesktop = ref(Boolean(window.wildSiftDesktop))
 const notice = ref('')
 const errorMessage = ref('')
 const showProjectForm = ref(false)
@@ -111,6 +112,7 @@ const {
   detectionProgress,
   detectionTotal,
   detectorUrl,
+  detectorStatus,
   deleteCurrentImage,
   directoryInput,
   failedDetectionIds,
@@ -163,6 +165,8 @@ const {
   toggleReviewImageSelection,
   toggleReviewListPageSelection,
 } = review
+
+const detectorLoading = computed(() => isDesktop.value && detectorStatus.value.state === 'loading')
 
 function openProjectTimezoneSettings(): void {
   if (!currentProject.value) return
@@ -456,6 +460,10 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
 
       <div v-if="notice" class="toast toast-success" role="status"><span>✓</span>{{ notice }}<button @click="notice = ''">×</button></div>
       <div v-if="errorMessage" class="toast toast-error" role="alert"><span>!</span>{{ errorMessage }}<button @click="errorMessage = ''">×</button></div>
+      <div v-if="detectorLoading" class="detector-loading-banner" role="status" aria-live="polite">
+        <span class="detector-loading-spinner"></span>
+        <div><b>SpeciesNet 模型正在加载</b><small>首次启动可能需要数分钟；加载完成后即可运行检测。</small></div>
+      </div>
 
       <section v-if="loading" class="loading-state"><div class="spinner"></div><p>正在读取本地项目…</p></section>
 
@@ -603,7 +611,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <div class="review-tools">
               <button class="button button-outline button-small" :disabled="busy" @click="imageInput?.click()">＋ 添加影像</button>
               <button class="button button-outline button-small" :disabled="busy" @click="directoryInput?.click()">▤ 选择文件夹</button>
-              <button class="button button-dark button-small" :disabled="!filteredPendingRecords.length || busy" @click="runDetection(filteredPendingRecords)">▷ 检测未审核影像（{{ filteredPendingRecords.length }}）</button>
+              <button class="button button-dark button-small" :disabled="!filteredPendingRecords.length || busy || detectorLoading" @click="runDetection(filteredPendingRecords)">▷ 检测未审核影像（{{ filteredPendingRecords.length }}）</button>
             </div>
           </div>
           <input ref="imageInput" class="visually-hidden" type="file" accept=".jpg,.jpeg,image/jpeg" multiple @change="onFilesSelected" />
@@ -633,7 +641,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
               </label>
               <span class="review-list-selection-count">已选 {{ selectedReviewRecords.length }} 张</span>
               <div class="review-list-actions">
-                <button class="button button-outline button-small" :disabled="busy || !selectedReviewRecords.length" @click="runDetection(selectedReviewRecords)">检测所选</button>
+                <button class="button button-outline button-small" :disabled="busy || !selectedReviewRecords.length || detectorLoading" @click="runDetection(selectedReviewRecords)">检测所选</button>
                 <button class="button button-outline button-small" :disabled="busy || !selectedReviewRecords.length" @click="batchMarkFalseTrigger">标记所选为空拍</button>
                 <button v-if="selectedReviewRecords.some(record => record.annotation || record.detections.some(detection => detection.annotation))" class="button button-outline button-small" :disabled="busy" @click="batchEditNotes">修改所选备注</button>
                 <button v-if="selectedReviewRecords.some(record => record.annotation || record.detections.some(detection => detection.annotation))" class="button button-outline button-small danger-text" :disabled="busy" @click="batchClearAnnotations">清除所选标注</button>
@@ -776,7 +784,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                 <div class="form-section"><label class="field-label" for="notes">行为 / 调查备注 <span>可选</span></label><textarea id="notes" v-model="form.notes" rows="3" placeholder="记录行为、环境或其他观察…"></textarea></div>
                 <div class="form-section"><label class="field-label" for="annotator">标注人 <span>可选</span></label><input id="annotator" v-model="form.annotatedBy" placeholder="姓名或团队" /></div>
                 <div class="detection-box">
-                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small v-if="currentRecord.detections.length > 1">当前目标 {{ selectedDetectionIndex === null ? '—' : selectedDetectionIndex + 1 }} / {{ currentRecord.detections.length }}</small><small v-else-if="!currentRecord.detections.length">{{ currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !hasImageSource(currentRecord)" @click="runDetection()">↻</button></div>
+                  <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small v-if="currentRecord.detections.length > 1">当前目标 {{ selectedDetectionIndex === null ? '—' : selectedDetectionIndex + 1 }} / {{ currentRecord.detections.length }}</small><small v-else-if="!currentRecord.detections.length">{{ currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !hasImageSource(currentRecord) || detectorLoading" @click="runDetection()">↻</button></div>
                   <div v-if="form.category === 'animal' && (speciesPredictions.length || speciesCandidatePredictions.length)" class="species-predictions">
                     <div v-for="(detection, index) in speciesPredictions" :key="index" class="species-prediction-row">
                       <div><b :title="bilingualSpeciesName(detection.speciesPrediction)">{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>综合 · {{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
