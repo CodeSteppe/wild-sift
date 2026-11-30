@@ -1,4 +1,11 @@
 import os
+import sys
+
+if getattr(sys, "frozen", False):
+    os.add_dll_directory(sys._MEIPASS)
+    torch_lib_dir = os.path.join(sys._MEIPASS, "torch", "lib")
+    if os.path.isdir(torch_lib_dir):
+        os.add_dll_directory(torch_lib_dir)
 
 os.environ.setdefault("WILD_SIFT_ADAPTER", "backend.speciesnet_adapter:detect")
 
