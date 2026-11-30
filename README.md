@@ -35,7 +35,7 @@ PYTHON="$PWD/.venv-test/bin/python" npm test
 
 Camtrap DP 1.0.2 的 profile 和表结构从官方版本化 URL 获取，因此导出标准校验需要网络访问。也可单独运行 `npm run test:unit` 或 `npm run test:e2e`。
 
-GitHub Actions 会在分支推送和 Pull Request 上运行前端构建、单元测试、E2E、导出校验和 Python 后端测试；独立的桌面构建 workflow 会分别在 macOS、Windows 和 Linux runner 上生成安装包。CI 桌面包不签名、不公证；手动触发桌面构建时可下载保留 7 天的 unsigned artifacts。
+GitHub Actions 会在分支推送和 Pull Request 上运行前端构建、单元测试、E2E、导出校验和 Python 后端测试；独立的桌面构建 workflow 仅在手动触发时运行，目前会在 macOS 和 Windows runner 上生成未签名安装包（暂不构建 Linux）。完成后可下载 artifacts，保留 7 天。
 
 后端 Python 单元测试：
 

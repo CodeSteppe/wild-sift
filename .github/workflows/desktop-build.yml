@@ -1,10 +1,6 @@
 name: Desktop builds
 
 on:
-  push:
-    branches:
-      - '**'
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -29,9 +25,6 @@ jobs:
           - os: windows-latest
             target: win
             platform: Windows
-          - os: ubuntu-latest
-            target: linux
-            platform: Linux
     env:
       KAGGLEHUB_CACHE: ${{ github.workspace }}/backend/models/speciesnet
       TORCH_HOME: ${{ github.workspace }}/backend/models
@@ -61,7 +54,6 @@ jobs:
       - name: Build installer
         run: npm run electron:dist -- --${{ matrix.target }}
       - name: Upload unsigned package
-        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
         with:
           name: wild-sift-${{ matrix.target }}-unsigned
