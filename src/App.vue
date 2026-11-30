@@ -862,7 +862,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                   <span>{{ localPMTilesMap.attribution }}</span>
                   <span v-if="localPMTilesMap.isDefault">底图按中国大陆、香港、澳门及台湾区域裁切，瓦片覆盖 zoom {{ localPMTilesMap.header.minZoom }}–{{ localPMTilesMap.header.maxZoom }}；地图视图可放大至 zoom {{ DEFAULT_MAP_MAX_ZOOM }}，超过瓦片上限只放大已有瓦片，不会增加地图细节。</span>
                   <span v-else>仅在本机会话读取，不上传；刷新或重启后需重新选择。</span>
-                  <span v-if="localPMTilesMap.isProtomapsBasemap">地名标签使用随应用提供的离线字形，不请求在线字体。</span>
+                  <span v-if="localPMTilesMap.isProtomapsBasemap"></span>
                   <span v-else-if="localPMTilesMap.vectorLayerIds.length">此 MVT 文件已显示通用矢量图层；非 Protomaps 图层暂不自动绘制文字标签。</span>
                 </template>
                 <span v-else-if="defaultPMTilesLoading">正在加载内置中国离线底图…</span>
@@ -902,7 +902,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
         </section>
       </template>
 
-      <footer v-if="currentProject" class="page-footer"><span>WILD SIFT <i>·</i> 本地优先影像工作台</span><span>原图不上传 <i>·</i> 数据保存在此浏览器</span></footer>
+      <footer v-if="currentProject" class="page-footer"><span>WILD SIFT <i>·</i> 本地优先影像工作台</span><span>原图不上传 <i>·</i> 数据保存在本机</span></footer>
     </main>
 
     <div v-if="showProjectForm" class="modal-backdrop" @click.self="showProjectForm = false">
@@ -912,7 +912,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
         <div class="modal-field-row"><label class="modal-field"><span>调查负责人</span><input v-model="projectForm.lead" placeholder="姓名或团队" /></label><label class="modal-field year-field"><span>调查年份</span><input v-model.number="projectForm.year" type="number" min="1900" max="2200" /></label></div>
         <label class="modal-field"><span>调查区域</span><input v-model="projectForm.region" placeholder="保护区 / 样区名称" /></label>
         <label class="modal-field"><span>备注</span><textarea v-model="projectForm.notes" rows="2" placeholder="本次调查的补充说明…" /></label>
-        <div class="modal-field-row"><label class="modal-field"><span>相机时区 <i>导出必需</i></span><select v-model="projectForm.timezoneOffset"><option value="">未知（不猜测）</option><option value="Z">UTC</option><option value="+08:00">UTC+08:00</option><option value="+07:00">UTC+07:00</option><option value="+09:00">UTC+09:00</option><option value="+01:00">UTC+01:00</option><option value="-05:00">UTC-05:00</option><option value="-06:00">UTC-06:00</option></select></label><label class="modal-field"><span>调查设计</span><select v-model="projectForm.samplingDesign"><option value="opportunistic">机会布设</option><option value="targeted">目标物种</option><option value="simpleRandom">简单随机</option><option value="systematicRandom">系统随机</option><option value="clusteredRandom">集群随机</option><option value="experimental">实验设计</option></select></label></div>
+        <div class="modal-field-row"><label class="modal-field"><span>相机时区 <i>导出必需</i></span><select v-model="projectForm.timezoneOffset"><option value="">未知</option><option value="Z">UTC</option><option value="+08:00">UTC+08:00</option><option value="+07:00">UTC+07:00</option><option value="+09:00">UTC+09:00</option><option value="+01:00">UTC+01:00</option><option value="-05:00">UTC-05:00</option><option value="-06:00">UTC-06:00</option></select></label><label class="modal-field"><span>调查设计</span><select v-model="projectForm.samplingDesign"><option value="opportunistic">机会布设</option><option value="targeted">目标物种</option><option value="simpleRandom">简单随机</option><option value="systematicRandom">系统随机</option><option value="clusteredRandom">集群随机</option><option value="experimental">实验设计</option></select></label></div>
         <div class="site-import-row"><div><b>预定义位点</b><small>{{ projectForm.sites.length ? `已载入 ${projectForm.sites.length} 个位点` : 'CSV 可含布设开始 / 结束时间（ISO 8601）' }}</small></div><button type="button" class="button button-outline button-small" @click="modalSiteFileInput?.click()">导入 CSV</button><input ref="modalSiteFileInput" class="visually-hidden" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" @change="loadSiteList" /></div>
         <div class="modal-actions"><button type="button" class="button button-outline" @click="showProjectForm = false">取消</button><button type="submit" class="button button-primary">创建项目 <span>→</span></button></div>
       </form>

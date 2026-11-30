@@ -371,6 +371,25 @@ export function useReviewWorkspace({
     loadAnnotationForm(record, detection, index)
   }
 
+  function activateCurrentRecord(record: ImageRecord | null): void {
+    if (!record) {
+      resetForm()
+      return
+    }
+    const existingIndex = record.detections.findIndex(
+      (detection, detectionIndex) => detectionKey(record, detection, detectionIndex) === selectedDetectionId.value,
+    )
+    if (!record.annotation?.isFalseTrigger && record.detections.length) {
+      const index = existingIndex >= 0
+        ? existingIndex
+        : Math.max(record.detections.findIndex((detection) => !isDetectionReviewed(record, detection)), 0)
+      activateDetection(index, record)
+    } else {
+      selectedDetectionId.value = null
+      loadAnnotationForm(record)
+    }
+  }
+
   function selectDetection(index: number, record = currentRecord.value): void {
     const detection = record?.detections[index]
     if (!record || !detection) return
@@ -448,22 +467,7 @@ export function useReviewWorkspace({
     )) {
       selectedSpeciesCandidate.value = null
     }
-    if (!record) {
-      resetForm()
-      return
-    }
-    const existingIndex = record.detections.findIndex(
-      (detection, detectionIndex) => detectionKey(record, detection, detectionIndex) === selectedDetectionId.value,
-    )
-    if (!record.annotation?.isFalseTrigger && record.detections.length) {
-      const index = existingIndex >= 0
-        ? existingIndex
-        : Math.max(record.detections.findIndex((detection) => !isDetectionReviewed(record, detection)), 0)
-      activateDetection(index, record)
-    } else {
-      selectedDetectionId.value = null
-      loadAnnotationForm(record)
-    }
+    activateCurrentRecord(record)
   }, { immediate: true })
 
   watch(
@@ -589,6 +593,7 @@ export function useReviewWorkspace({
     speciesFilter.value = ''
     startDateFilter.value = ''
     endDateFilter.value = ''
+    activateCurrentRecord(currentRecord.value)
   }
 
   function forgetImageSources(imageIds: string[]): void {

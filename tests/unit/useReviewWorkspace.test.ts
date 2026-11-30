@@ -805,6 +805,56 @@ describe('review workspace record updates', () => {
     }
   })
 
+  it('keeps the active target in sync when resetting review state', () => {
+    const projectId = 'reset-review-state-project'
+    const record = makeRecord('reset-review-state-image', projectId, {
+      detections: [
+        {
+          id: 'reviewed-target-1',
+          bbox: [0.05, 0.1, 0.4, 0.8],
+          category: 'animal',
+          annotation: {
+            verified: true,
+            category: 'animal',
+            taxonName: '雪豹',
+            annotatedBy: 'Reviewer',
+            annotatedAt: '2025-01-01T00:00:00Z',
+          },
+        },
+        {
+          id: 'reviewed-target-2',
+          bbox: [0.55, 0.15, 0.95, 0.85],
+          category: 'animal',
+          annotation: {
+            verified: true,
+            category: 'animal',
+            taxonName: '野猪',
+            annotatedBy: 'Reviewer',
+            annotatedAt: '2025-01-01T00:00:00Z',
+          },
+        },
+      ],
+      status: 'reviewed',
+    })
+    const { workspace, stop } = createWorkspace([record], projectId)
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('window', { confirm })
+
+    try {
+      workspace.resetReviewState()
+      expect(workspace.selectedDetectionIndex.value).toBe(0)
+
+      workspace.selectDetection(1)
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(workspace.selectedDetectionIndex.value).toBe(1)
+      expect(workspace.form.taxonName).toBe('野猪')
+    } finally {
+      vi.unstubAllGlobals()
+      stop()
+    }
+  })
+
   it('saves one false detection independently from a valid target', async () => {
     const projectId = 'mixed-false-detection-project'
     const record = makeRecord('mixed-false-detection-image', projectId, {
