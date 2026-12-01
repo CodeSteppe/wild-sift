@@ -63,7 +63,7 @@ mkdirSync(distPath, { recursive: true })
 mkdirSync(workPath, { recursive: true })
 mkdirSync(specPath, { recursive: true })
 
-const result = spawnSync(python, [
+const buildArgs = [
   '-m',
   'PyInstaller',
   '--noconfirm',
@@ -111,8 +111,31 @@ const result = spawnSync(python, [
   'torchvision',
   '--copy-metadata',
   'yolov5',
-  path.join(root, 'backend', 'electron_detector.py'),
-], { cwd: root, stdio: 'inherit' })
+]
+
+if (process.platform === 'win32') {
+  const pythonDir = path.dirname(python)
+  const pythonRoot = path.dirname(pythonDir)
+  const runtimeNames = ['msvcp140.dll', 'vcruntime140_threads.dll']
+  for (const runtimeName of runtimeNames) {
+    const runtimeCandidates = [
+      path.join(pythonRoot, runtimeName),
+      path.join(pythonDir, runtimeName),
+    ]
+    const runtimeDll = runtimeCandidates.find((candidate) => existsSync(candidate))
+    if (!runtimeDll) {
+      throw new Error(
+        `Bundled Torch requires ${runtimeName}, but it was not found beside the Windows Python environment.`,
+      )
+    }
+    buildArgs.push('--add-binary', `${runtimeDll};.`)
+    buildArgs.push('--add-binary', `${runtimeDll};torch/lib`)
+  }
+}
+
+buildArgs.push(path.join(root, 'backend', 'electron_detector.py'))
+
+const result = spawnSync(python, buildArgs, { cwd: root, stdio: 'inherit' })
 
 if (result.error) throw result.error
 if (result.status !== 0) process.exit(result.status ?? 1)
