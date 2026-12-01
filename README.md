@@ -172,7 +172,7 @@ $env:PYTHON = (Join-Path (Get-Location).Path '.venv-desktop\Scripts\python.exe')
 npm run electron:dist
 ```
 
-On Windows, the build script resolves the selected interpreter and searches its virtual environment and base Python installation (including their `Scripts` and `DLLs` directories) for the Torch runtime DLLs `msvcp140.dll` and `vcruntime140_threads.dll`. It fails with the checked paths if either DLL is missing. The desktop-build workflow sets `PYTHON` to the absolute interpreter path.
+On Windows, the build script resolves the selected interpreter and searches its virtual environment and base Python installation (including their `Scripts` and `DLLs` directories), then the Windows `System32` directory, for the Torch runtime DLLs `msvcp140.dll` and `vcruntime140_threads.dll`. It fails with the checked paths if either DLL is missing. The desktop-build workflow sets `PYTHON` to the absolute interpreter path.
 
 Installers are written to `release/`: DMG for macOS, NSIS installer for Windows, and AppImage for Linux. Build each package on its corresponding operating system.
 

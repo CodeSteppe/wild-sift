@@ -147,6 +147,7 @@ if (process.platform === 'win32') {
     path.join(pythonInfo.prefix, 'DLLs'),
     path.join(pythonInfo.basePrefix, 'Scripts'),
     path.join(pythonInfo.basePrefix, 'DLLs'),
+    ...(process.env.SystemRoot ? [path.join(process.env.SystemRoot, 'System32')] : []),
   ].map((directory) => path.resolve(root, directory)))]
   const runtimeNames = ['msvcp140.dll', 'vcruntime140_threads.dll']
   for (const runtimeName of runtimeNames) {
