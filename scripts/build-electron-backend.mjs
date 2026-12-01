@@ -45,16 +45,40 @@ const pythonCandidates = process.env.PYTHON
       process.platform === 'win32' ? 'python' : 'python3',
     ]
 
-const python = pythonCandidates.find((candidate) => {
+const pythonCommand = pythonCandidates.find((candidate) => {
   if (candidate.includes(path.sep) && !existsSync(candidate)) return false
   return spawnSync(candidate, ['-m', 'PyInstaller', '--version'], { cwd: root, stdio: 'ignore' }).status === 0
 })
-if (!python) {
+if (!pythonCommand) {
   throw new Error(
     'PyInstaller is unavailable. Install backend/requirements-desktop.txt in Python 3.12, '
     + 'or set PYTHON to that environment\'s interpreter.',
   )
 }
+
+const pythonInfoResult = spawnSync(
+  pythonCommand,
+  [
+    '-c',
+    'import json, sys; print(json.dumps({"executable": sys.executable, "prefix": sys.prefix, "basePrefix": sys.base_prefix}))',
+  ],
+  { cwd: root, encoding: 'utf8' },
+)
+if (pythonInfoResult.error) throw pythonInfoResult.error
+if (pythonInfoResult.status !== 0) {
+  throw new Error(`Unable to inspect the selected Python interpreter: ${pythonInfoResult.stderr}`)
+}
+
+const pythonInfo = JSON.parse(pythonInfoResult.stdout)
+if (
+  typeof pythonInfo.executable !== 'string'
+  || typeof pythonInfo.prefix !== 'string'
+  || typeof pythonInfo.basePrefix !== 'string'
+) {
+  throw new Error('The selected Python interpreter returned incomplete environment paths.')
+}
+
+const python = path.resolve(pythonInfo.executable)
 
 const distPath = path.join(root, 'electron-dist', 'detector')
 const workPath = path.join(root, 'electron-dist', 'pyinstaller-work')
@@ -114,18 +138,24 @@ const buildArgs = [
 ]
 
 if (process.platform === 'win32') {
-  const pythonDir = path.dirname(python)
-  const pythonRoot = path.dirname(pythonDir)
+  const pythonDirectories = [...new Set([
+    path.dirname(python),
+    path.dirname(path.dirname(python)),
+    pythonInfo.prefix,
+    pythonInfo.basePrefix,
+    path.join(pythonInfo.prefix, 'Scripts'),
+    path.join(pythonInfo.prefix, 'DLLs'),
+    path.join(pythonInfo.basePrefix, 'Scripts'),
+    path.join(pythonInfo.basePrefix, 'DLLs'),
+  ].map((directory) => path.resolve(root, directory)))]
   const runtimeNames = ['msvcp140.dll', 'vcruntime140_threads.dll']
   for (const runtimeName of runtimeNames) {
-    const runtimeCandidates = [
-      path.join(pythonRoot, runtimeName),
-      path.join(pythonDir, runtimeName),
-    ]
+    const runtimeCandidates = pythonDirectories.map((directory) => path.join(directory, runtimeName))
     const runtimeDll = runtimeCandidates.find((candidate) => existsSync(candidate))
     if (!runtimeDll) {
       throw new Error(
-        `Bundled Torch requires ${runtimeName}, but it was not found beside the Windows Python environment.`,
+        `Bundled Torch requires ${runtimeName}, but it was not found. Checked:\n`
+        + runtimeCandidates.map((candidate) => `- ${candidate}`).join('\n'),
       )
     }
     buildArgs.push('--add-binary', `${runtimeDll};.`)

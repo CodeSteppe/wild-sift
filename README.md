@@ -1,28 +1,38 @@
 # Wild Sift
 
-本地优先的红外相机影像分拣与标注工作台。浏览器版在浏览器中读取图片；Electron 桌面版保存原始图片的本机路径，重新打开项目时可直接读取原图。项目、位点、检测框、模型分类建议和人工标注保存在本机 IndexedDB；应用不会自动上传图片。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-> Electron 桌面版日常操作步骤请参阅[中文用户使用说明书](docs/user-guide.zh-CN.md)。
+Wild Sift is a local-first camera-trap image review and annotation workbench. The browser app reads images in the browser; the Electron desktop app stores local paths to original images so they can be reopened with the project. Project data, sites, detection boxes, model suggestions, and annotations are stored in local IndexedDB. The app does not upload images automatically.
 
-> 请勿在公网演示部署中处理涉密影像。演示项目使用合成元数据，不包含保护区实拍影像。
+For day-to-day use of the desktop app, see the [English user guide](docs/user-guide.md) ([简体中文](docs/user-guide.zh-CN.md)).
 
-## 开发运行
+> Do not process sensitive images in public demo deployments. The demo project uses synthetic metadata and contains no photographs from protected areas.
 
-需要 Node.js 20.19+ 或 22.12+。
+## What it does
+
+- Organize camera-trap surveys, import site lists from CSV, and review JPG/JPEG images.
+- Annotate animal, person, and vehicle detections, including multiple targets in one image.
+- Run the SpeciesNet detector locally and review its species suggestions before saving annotations.
+- Inspect site locations on an offline map, review data-quality warnings, and export Camtrap DP, DwC-A, Excel, or project backups.
+- Keep original photos on their source storage; exported data and project backups contain metadata, not image files.
+
+## Development
+
+The web app requires Node.js 20.19+ or 22.12+. Python 3.12 is used for backend tests and the local detector.
 
 ```sh
 npm install
 npm run dev
 ```
 
-生产构建：
+Create a production build and serve it locally:
 
 ```sh
 npm run build
 npm run preview
 ```
 
-## 自动化测试
+### Tests
 
 ```sh
 python3.12 -m venv .venv-test
@@ -31,13 +41,11 @@ npx playwright install chromium
 PYTHON="$PWD/.venv-test/bin/python" npm test
 ```
 
-`npm test` 会依次运行单元测试、E2E 和导出格式校验。Camtrap DP 使用 Frictionless 校验器；DwC-A 检查 `meta.xml`、字段索引及扩展引用；Excel 使用 OpenPyXL 重新打开并检查工作簿。E2E 导出的测试包写入被 Git 忽略的 `test-results/`。也可单独运行 `npm run test:unit` 或 `npm run test:e2e`。
+`npm test` runs the unit tests, end-to-end tests, and export-format validation. The export checks validate Camtrap DP with Frictionless, inspect DwC-A `meta.xml`, field indexes, and extension references, and reopen Excel files with OpenPyXL. End-to-end test exports are written to the Git-ignored `test-results/` directory. Run `npm run test:unit` or `npm run test:e2e` to select a subset.
 
-Camtrap DP 1.0.2 的 profile 和表结构从官方版本化 URL 获取，因此导出标准校验需要网络访问。也可单独运行 `npm run test:unit` 或 `npm run test:e2e`。
+Camtrap DP 1.0.2 profiles and table schemas are fetched from official versioned URLs, so export-standard validation requires network access. The GitHub Actions CI workflow runs the frontend build, unit and end-to-end tests, export validation, and Python backend tests on pushes and pull requests. The separate desktop-build workflow is manually triggered; it creates unsigned macOS and Windows installers (no Linux package) and retains the artifacts for 7 days.
 
-GitHub Actions 会在分支推送和 Pull Request 上运行前端构建、单元测试、E2E、导出校验和 Python 后端测试；独立的桌面构建 workflow 仅在手动触发时运行，目前会在 macOS 和 Windows runner 上生成未签名安装包（暂不构建 Linux）。完成后可下载 artifacts，保留 7 天。
-
-后端 Python 单元测试：
+Run the Python backend tests separately:
 
 ```sh
 .venv-test/bin/python -m unittest discover -s backend/tests -v
@@ -51,50 +59,51 @@ py -3.12 -m venv .venv-test
 npx playwright install chromium
 $env:PYTHON = (Join-Path (Get-Location).Path '.venv-test\Scripts\python.exe')
 npm test
+.\.venv-test\Scripts\python.exe -m unittest discover -s backend/tests -v
 ```
 
-后端 Python 单元测试：
+The frontend is a static Vue app and can be deployed to static hosting such as GitHub Pages or Vercel. Projects created in a browser are stored in that browser's IndexedDB; clearing site data deletes their metadata. JSON backups can move metadata between installations but do not include photos. After restoring a backup, select the source images again to preview or run detection.
 
-```powershell
-.\.venv-test\Scripts\python.exe -m unittest discover -s backend\tests -v
-```
+## Review workflow
 
-前端是静态 Vue 应用，可部署到 GitHub Pages、Vercel 等静态托管环境。浏览器中创建的项目只存在于该浏览器的 IndexedDB；清除站点数据会删除项目元数据。备份 JSON 可迁移元数据，但不包含照片。恢复备份后，需重新选择原始影像以查看预览或运行检测。
+1. Create a survey project and optionally import site records from CSV.
+2. Select JPG/JPEG files or a folder. The browser app requires the images to be selected again after a reload or restart. The Electron app remembers the local file paths and can reopen images while the files remain available. If a file is moved or renamed, use **Link to this record** in the review area to select it again without losing annotations.
+3. Review filenames, camera IDs, and capture times; record the classification, species, and site. The wall view is paginated (20 images per page by default). Select multiple images to run detection, delete records, mark whole images as blank, edit notes, or clear annotations. For images with multiple detection boxes, annotate each target separately. Mark an individual false detection as a false positive; mark the whole image as blank only if it contains no real target. Drafts are preserved when switching targets. Saving submits completed annotations while unfinished targets remain pending review. Camera, time, and site metadata are shared by all targets in an image.
+4. Optionally run the local SpeciesNet service to detect animals, people, and vehicles and suggest animal species. When the combined confidence meets the configured threshold, a suggestion can be added to an unsaved draft. A person must verify and save it before it becomes a reviewed annotation.
+5. Review data-quality warnings and export Camtrap DP, DwC-A, an Excel log, or a project backup. Whole-image blank records are exported as `blank` in Camtrap DP; false-positive boxes are excluded from observation exports. DwC-A exports animal Occurrences only. The Excel log retains reviewed false-positive markers. Original images are never included in exports.
 
-## 主要流程
+Camtrap DP creates a separate `observations` row for each real detection box. Rows can share a `mediaID` and record their own species, count, and bounding box. False-positive boxes are excluded; a whole-image blank is exported as `observationType=blank`. DwC-A creates a separate Occurrence core row for each real animal detection and links each row to the same image through the Multimedia extension. The standard DwC-A Multimedia extension has no bounding-box fields, so coordinates are written as `bboxX`, `bboxY`, `bboxWidth`, and `bboxHeight` key-value pairs in `occurrenceRemarks`. Historical image-level annotations continue to export using their existing values.
 
-1. 新建调查项目，可从 CSV 导入位点清单。
-2. 选择 JPG/JPEG 文件或文件夹。浏览器版在刷新或重开后需要再次选择原图；Electron 版会记住所选文件的本机路径，原图未移动且磁盘可用时可直接恢复预览。原图移动或改名后，可在审核区选择“关联到此记录”并选中单张影像，以保留已有标注并更新文件路径。
-3. 在影像审核区检查文件名、相机编号和拍摄时间，填写判定、物种和位点。可切换到照片墙视图分页浏览（默认每页 20 张）；列表中选择多张影像后，可批量检测、删除、标记空拍、修改备注或清除标注。点击照片卡片进入单张审核。同一影像有多个检测框时，可在“检测目标”列表中逐框标注；对单个误检框选择“当前目标误检”，不会影响同图真实目标。只有整张影像都没有真实目标时，才将整张影像标记为假触发。切换目标会暂存草稿，点击一次保存即可提交本张已编辑目标的全部标注，未完成的目标仍保持待审核。相机、时间和位点由影像共享。
-4. 可启动本机 SpeciesNet 服务检测动物、人员和车辆，并为动物提供物种分类建议。综合置信度达到阈值时，模型结果会自动填入未保存草稿；仍需人工核验并点击保存，才会成为已审核标注。
-5. 检查质控提示，导出 Camtrap DP、DwC-A、Excel 台账或项目备份。Camtrap DP 会将整张影像假触发记录为 `blank`，单框误检从观察表排除；DwC-A 仅导出动物 Occurrence；Excel 台账保留已复核的误检标记。原始影像不会被导出。
+Camtrap DP 1.0.2 requires fields in deployment, media, and observation tables. If site, deployment dates, valid capture times/time zones, or media paths are missing, the export page shows a warning but still allows file generation; such packages may not pass the official validator. The camera time zone can be edited in the project overview. Time-zone quality warnings open that setting, project-level site/deployment warnings open the relevant site on the map, and image-level warnings open the corresponding image.
 
-Camtrap DP 按真实检测框生成独立的 `observations` 行，各行可共用同一个 `mediaID`，并分别记录物种、数量和边界框；单框误检不会导出为观察，整张影像假触发则导出为 `observationType=blank`。DwC-A 按真实动物检测框生成独立的 Occurrence core 行，再由 Multimedia 扩展将各条记录关联到同一张影像；DwC-A 的标准 Multimedia 扩展没有边界框字段，边界框坐标会以 `bboxX`、`bboxY`、`bboxWidth`、`bboxHeight` 键值写入 `occurrenceRemarks`。历史项目中只有影像级标注的记录继续按原标注导出。
+The export page's reviewed-image count is not the row count for every format: Camtrap DP `media.csv` has one row per reviewed image, while `observations.csv` represents whole-image blanks and excludes individual false positives. DwC-A Occurrence contains animal observations only. The Excel log lists reviewed observations and includes false-positive markers. Camtrap DP CSV and DwC-A text tables use UTF-8 with a BOM for easier use of non-ASCII text in Excel.
 
-Camtrap DP 1.0.2 要求布设、媒体及观察表包含若干必填字段。若缺少位点、布设起止时间、有效拍摄时间/时区或媒体路径，导出页会显示警告，但仍允许生成文件；此类数据包可能无法通过官方校验器。项目创建后，可在项目概览修改相机时区；质控中的时区问题会直接打开该设置，项目级位点/布设问题会跳转至对应位点地图，影像级问题会打开对应影像。
+Keyboard shortcuts: `Space` saves and moves to the next image, `D` marks the image as blank and moves to the next, `A`/`P`/`V` select animal/person/vehicle, `←`/`→` change images, and `S` saves.
 
-导出页显示的是已审核影像数，不等于每种格式的行数：Camtrap DP 的 `media.csv` 每张已审核影像一行，`observations.csv` 将整图假触发记为 `blank`、排除单框误检；DwC-A 的 Occurrence 只包含动物观察；Excel 台账按所有已审核观察逐行列出，并包含误检标记。Camtrap DP CSV 和 DwC-A 文本表使用带 UTF-8 BOM 的 UTF-8 编码，便于直接用 Excel 打开中文字段。
+## Local SpeciesNet service
 
-快捷键：`Space` 保存并下一张，`D` 标记假触发并下一张，`A/P/V` 选择动物/人员/车辆，`←/→` 切换影像，`S` 保存。
+The inference service binds to the local interface. It processes each JPEG in memory without writing the image to disk. [SpeciesNet](https://github.com/google/cameratrapai) uses MegaDetector to detect animals, people, and vehicles, then suggests species for animal boxes. Predictions are saved as unreviewed model suggestions; they do not become confirmed annotations automatically.
 
-## 本地推理服务
+The review UI uses an included offline catalog to show Chinese and English SpeciesNet names. Selecting a suggestion saves its Chinese common name, English common name, and scientific name separately. Names not in the catalog remain in English. Excel exports these names in separate columns; Camtrap DP and DwC-A do not have a dedicated English common-name field, so the English name is included in remarks. The default model covers more than 2,000 species and higher taxonomic levels, but a specific image may only be classified to a broader level. Verify all predictions manually.
 
-推理服务只绑定本地接口，单张 JPEG 在内存中处理，不写入文件。[SpeciesNet](https://github.com/google/cameratrapai) 使用 MegaDetector 检测动物、人员和车辆，再为动物检测框提供物种分类建议；预测结果会保存为未审核的模型建议，不会自动变成已确认标注。审核界面使用内置离线对照表显示中文名和 SpeciesNet 英文名；点击填入后，中文俗名、英文俗名和学名会分别保存。词库尚未覆盖的名称保留英文。Excel 台账分别导出中文名、英文名和学名；Camtrap DP / DwC-A 没有单独的英文俗名字段，英文名会随备注导出。默认模型覆盖 2,000 多个物种及更高分类层级，但具体照片可能只能识别到较高分类，结果需要人工核验。
+Chinese common names are prioritized from the `authoritative` names in Tropicals Editors' [Tropicals Datasets: Species Checklist 2026 Edition v2.0.0](https://doi.org/10.5281/zenodo.20377811), licensed under CC BY 4.0. To extend SpeciesNet coverage, the catalog also includes Wikidata Chinese labels and aliases (CC0), Chinese Wikipedia titles (CC BY-SA 4.0), iNaturalist Taxonomy Chinese common names (released through Catalogue of Life, CC BY 4.0), IOC World Bird List v15.2 multilingual Chinese names (CC BY 3.0), GBIF Backbone Chinese common names (CC BY 4.0), and Tropicals names marked `aligned`, `provisional`, or `unassessed`. The catalog currently covers all 2,064 scientific names in SpeciesNet v4.0.3a. For 64 species without a reliable published Chinese name, a machine-translated name derived from SpeciesNet's English label is provided and marked `nameType: "machine-translated"` and `confidence: "provisional"`. These are temporary translations, not verified or authoritative common names. `coverage.provisionalMachineTranslations` reports their number; `coverage.complete` means only that every species has a displayable name.
 
-物种中文名优先使用 Tropicals Editors 的 [Tropicals Datasets: Species Checklist 2026 Edition v2.0.0](https://doi.org/10.5281/zenodo.20377811) 中 `authoritative` 等级的名称；来源为 CC BY 4.0。为扩展 SpeciesNet 覆盖，词库还包含 Wikidata 中文标签 / 俗名（CC0）、中文维基百科标题（CC BY-SA 4.0）、iNaturalist Taxonomy 中文俗名（经 Catalogue of Life 发布，CC BY 4.0）、IOC World Bird List v15.2 多语言中文名（CC BY 3.0）、GBIF Backbone 中文俗名（CC BY 4.0），以及 Tropicals 标记为 `aligned`、`provisional` 或 `unassessed` 的中文俗名。词库现覆盖全部 2,064 个 SpeciesNet v4.0.3a 物种学名；其中 64 个没有查到可靠的已发表中文名，暂从 SpeciesNet 自带的英文标签生成了机译名，并逐条标记 `nameType: "machine-translated"`、`confidence: "provisional"`。这些临时译名不是已验证的通行俗名或权威名；`coverage.provisionalMachineTranslations` 记录其数量，`coverage.complete` 仅表示每个物种都有可显示的名称。
+Download and build the catalog:
 
 ```sh
 curl --fail --location --output /tmp/species.csv.gz https://cdn.tropicals.cn/datasets/2026-10-02/species.csv.gz
 python3 scripts/build_species_name_catalog.py --species-csv /tmp/species.csv.gz --allow-incomplete
 ```
 
-词库生成脚本校验 Tropicals 快照 SHA-256，并合并 `src/data/species-name-supplement.json` 中有来源记录的补充名。默认生成要求完整覆盖当前 SpeciesNet 分类表；仅在补充数据尚未齐备时使用 `--allow-incomplete`。升级数据集或 SpeciesNet 版本时，应复核各来源授权、版本、校验和及分类表路径，再重新生成词库。
+The catalog-generation script verifies the Tropicals snapshot SHA-256 and merges sourced supplemental names from `src/data/species-name-supplement.json`. By default, generation requires complete coverage of the current SpeciesNet taxonomy; use `--allow-incomplete` only when supplemental data is not yet complete. When updating a dataset or SpeciesNet version, review source licenses, versions, checksums, and taxonomy paths before regenerating the catalog.
 
-判定为动物时，审核区使用 SpeciesNet 综合置信度阈值控制综合建议和检测框显示。如果综合分类回退到属或科等较高层级，也会显示分类器的原始细粒度物种候选；候选分数未经层级合并，不能与综合置信度直接比较，只供人工核验和选择。包含此类候选的检测会保留以供审核，但不会自动变成已确认标注。判定为人员、车辆等时，仍保留检测框，并在框上显示 MegaDetector 的检测置信度；此时不显示 SpeciesNet 物种建议或阈值。
+For animal classifications, the configured SpeciesNet combined-confidence threshold controls display of the combined suggestion and detection boxes. If the combined result backs off to a broader level such as genus or family, the classifier's original fine-grained species candidates may also be shown. Candidate scores are not taxonomically combined and must not be compared directly with the combined confidence; they are for manual review and selection only. Detections containing these candidates are kept for review but are not automatically accepted as annotations. For people, vehicles, and other non-animal classifications, detection boxes and MegaDetector confidence remain visible; SpeciesNet species suggestions and the threshold do not apply.
 
-首次启动会从 Kaggle 下载 SpeciesNet 分类器及 MegaDetector 权重，约 490 MB，并缓存到 `backend/models/speciesnet/`；下载完成后，模型推理在本机运行。推理期间原图不会发送到云端。默认使用 CUDA、Apple MPS（可用时），否则使用 CPU；CPU 推理可能较慢。模型、模型代码和依赖的许可证可能不同，分发或商用前请核查各自许可。
+On first launch, the service downloads the SpeciesNet classifier and MegaDetector weights from Kaggle (about 490 MB) and caches them under `backend/models/speciesnet/`. Inference runs locally after download. Original images are not sent to the cloud during inference. The service uses CUDA, Apple MPS when available, or CPU otherwise; CPU inference may be slow. Model, model-code, and dependency licenses may differ. Review each license before redistribution or commercial use.
 
-macOS / Linux 安装及启动（项目根目录执行，推荐 Python 3.12）：
+### Run the detector separately
+
+On macOS/Linux (from the repository root; Python 3.12 recommended):
 
 ```sh
 python3.12 -m venv .venv-detector
@@ -104,7 +113,7 @@ KAGGLEHUB_CACHE="$PWD/backend/models/speciesnet" \
 .venv-detector/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
 
-Windows PowerShell 安装及启动：
+On Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv-detector
@@ -112,25 +121,31 @@ py -3.12 -m venv .venv-detector
 .\backend\start-detector.ps1
 ```
 
-在另一个终端启动前端（`npm run dev`），访问 `http://127.0.0.1:5173`，在审核区连接默认推理服务 `http://127.0.0.1:8000`。访问 `http://127.0.0.1:8000/api/health` 可检查模型是否就绪。首次下载模型需要网络；模型缓存后，推理可以离线运行。
+Start the frontend in another terminal with `npm run dev`, open `http://127.0.0.1:5173`, and connect to the default inference service at `http://127.0.0.1:8000` in the review area. Check readiness at `http://127.0.0.1:8000/api/health`. The first model download requires network access; inference can run offline after the model is cached.
 
-如果 8000 端口被占用，可在 macOS / Linux 命令中将端口改为 8001，或在 Windows 使用 `.\backend\start-detector.ps1 -Port 8001`，并将审核区的推理服务地址改为 `http://127.0.0.1:8001`。
+If port 8000 is in use, change the macOS/Linux command to port 8001, or run `.\backend\start-detector.ps1 -Port 8001` in Windows PowerShell. Update the inference service URL in the review area to `http://127.0.0.1:8001`.
 
-也可使用自定义适配器：设置 `WILD_SIFT_ADAPTER=module:function` 后启动 Uvicorn。函数接收 `image_bytes`，返回归一化检测框列表，格式为 `[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "species_net_confidence": 0.93, "detector_confidence": 0.87}]`；可选添加 `species_prediction`（`label`、`confidence`，以及可选的 `scientific_name`、`taxon_rank` 和 `source`）。未配置适配器时，`/api/health` 显示未就绪，`/api/detect` 返回 503。
+A custom adapter can be configured with `WILD_SIFT_ADAPTER=module:function` before starting Uvicorn. The function accepts `image_bytes` and returns a list of normalized detection boxes, for example:
 
-## Electron 桌面版
+```python
+[{"bbox": [0.1, 0.2, 0.8, 0.9], "category": "animal", "species_net_confidence": 0.93, "detector_confidence": 0.87}]
+```
 
-桌面版将 Vue 前端和本机推理服务打包为安装程序；安装后的使用者不需要另行配置 Node.js 或 Python。推理服务仅绑定 `127.0.0.1`，图片仍在本机处理。
+Each detection can optionally include `species_prediction` (`label`, `confidence`, and optional `scientific_name`, `taxon_rank`, and `source`). Without an adapter, `/api/health` reports the service as not ready and `/api/detect` returns 503.
 
-开发 Electron 界面可运行 `npm run electron:dev`；该命令使用本机 `127.0.0.1:5174`，不占用浏览器开发服务器的默认端口。
+## Electron desktop app
 
-Electron 版保存所选原图的绝对路径，不复制图片。原图仍在原位置、磁盘可用时，重启应用后会自动读取；如果文件被移动、改名或磁盘未连接，可在审核区选择“关联到此记录”并重新选择单张影像，原有标注和检测结果会保留。项目备份不会包含原图或本机路径。浏览器版已有项目迁移到桌面版时，需先导出项目备份，再导入桌面版并重新选择原图一次。
+The desktop installer packages the Vue frontend and local inference service. End users do not need to install Node.js or Python. The inference service binds only to `127.0.0.1`; images are processed on the local machine.
 
-桌面版首次启动本机推理服务时需要初始化模型和缓存，可能需要数分钟；应用窗口会先打开，服务就绪后即可检测。
+Run the Electron UI in development with `npm run electron:dev`. It uses `127.0.0.1:5174`, leaving the browser dev server's default port available.
 
-生成安装包需要在**目标操作系统**上构建；PyInstaller 的 Python 推理程序不能跨操作系统构建。构建机器需要 Node.js 20.19+ 或 22.12+、Python 3.12、模型文件以及构建依赖。模型文件位于被 Git 忽略的 `backend/models/`；按前述本地推理步骤下载模型后再打包。桌面安装包只带当前默认使用的 `backend/models/speciesnet/`，本机约 503 MB；不会再打包旧的 `backend/models/hub/` 缓存。安装包还会包含 Electron 和 Python/PyTorch 运行时。
+The Electron app saves the absolute paths of selected original images; it does not copy them. On restart, previews can be restored while the source files remain in place and the drive is available. If a file is moved, renamed, or its drive is disconnected, use **Link to this record** in the review area to select the image again; existing annotations and detections are retained. Project backups do not include source images or local paths. To move a browser project to the desktop app, export a project backup, import it in the desktop app, and select the source images once.
 
-macOS / Linux：
+The first time the desktop app starts the local inference service, it initializes and caches the model. This may take several minutes; the app window can open before the service is ready. While the model loads, the app displays a loading banner and disables detection actions.
+
+Build an installer on the **target operating system**. PyInstaller cannot cross-build the Python inference app. The build machine needs Node.js 20.19+ or 22.12+, Python 3.12, model files, and build dependencies. Models are stored in the Git-ignored `backend/models/` directory. Download the model using the local inference steps above before packaging. The installer includes the currently used `backend/models/speciesnet/` cache (about 503 MB), not the legacy `backend/models/hub/` cache. It also includes Electron and the Python/PyTorch runtime.
+
+macOS/Linux:
 
 ```sh
 npm install
@@ -143,7 +158,7 @@ TORCH_HOME="$PWD/backend/models" \
 PYTHON="$PWD/.venv-desktop/bin/python" npm run electron:dist
 ```
 
-Windows PowerShell：
+Windows PowerShell:
 
 ```powershell
 npm install
@@ -157,42 +172,44 @@ $env:PYTHON = (Join-Path (Get-Location).Path '.venv-desktop\Scripts\python.exe')
 npm run electron:dist
 ```
 
-安装包输出到 `release/`：macOS 为 DMG、Windows 为 NSIS 安装程序、Linux 为 AppImage。请分别在对应系统上运行构建命令。
+On Windows, the build script resolves the selected interpreter and searches its virtual environment and base Python installation (including their `Scripts` and `DLLs` directories) for the Torch runtime DLLs `msvcp140.dll` and `vcruntime140_threads.dll`. It fails with the checked paths if either DLL is missing. The desktop-build workflow sets `PYTHON` to the absolute interpreter path.
 
-macOS / Windows 公共分发包需要使用签名发布命令；这些命令会在缺少代码签名身份时失败。不要把证书或密码提交到仓库，应通过本机环境变量或 CI Secret 提供：
+Installers are written to `release/`: DMG for macOS, NSIS installer for Windows, and AppImage for Linux. Build each package on its corresponding operating system.
 
-- macOS：Developer ID Application `.p12` 证书使用 `CSC_LINK` 和 `CSC_KEY_PASSWORD`；公证使用 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`（应用专用密码，不是 Apple ID 密码）和 `APPLE_TEAM_ID`。也可使用 App Store Connect API key。
-- Windows：Authenticode `.pfx` 证书使用 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD`。
+Public macOS/Windows releases must use the signing commands; they fail if a signing identity is unavailable. Never commit certificates or passwords. Supply them through local environment variables or CI secrets:
 
-在对应目标操作系统上运行：
+- macOS: use `CSC_LINK` and `CSC_KEY_PASSWORD` for a Developer ID Application `.p12` certificate. Notarization uses `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` (an app-specific password, not the Apple ID password), and `APPLE_TEAM_ID`; an App Store Connect API key can also be used.
+- Windows: use `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` for an Authenticode `.pfx` certificate.
+
+Run the appropriate command on the target operating system:
 
 ```sh
 npm run electron:dist:release:mac
 npm run electron:dist:release:win
 ```
 
-macOS 命令会启用 Hardened Runtime、代码签名和公证，并由 electron-builder 装订公证票据；Windows 命令会强制代码签名。普通 `npm run electron:dist` 仅用于本地构建，不应用于公共分发。Windows SmartScreen 的信誉积累仍可能需要时间。
+The macOS command enables Hardened Runtime, code signing, notarization, and ticket stapling through electron-builder. The Windows command requires code signing. `npm run electron:dist` is for local builds only and should not be used for public distribution. Windows SmartScreen reputation may take time to accumulate.
 
-桌面安装包使用裁剪后的应用图标：macOS `.icns`、Windows `.ico` 和 Linux `.png`，源图保存在 `assets/`。
+Desktop installers use platform-specific icons: `.icns` for macOS, `.ico` for Windows, and `.png` for Linux. Source icons are in `assets/`.
 
-分发模型前也应确认并随包保留对应的第三方许可信息。
+Before distributing models, confirm the applicable third-party licenses and include required license notices with the package.
 
-## 数据、导出与隐私
+## Data, exports, and privacy
 
-- 项目数据使用本机 IndexedDB；照片文件不复制到数据库或应用目录。导入时会在本机计算 SHA-256 指纹用于识别重复影像，指纹随影像记录和项目备份保存，不会上传。Electron 桌面版保存原图路径，源文件不可用时可重新选择文件或文件夹关联；删除单张影像或项目只会删除本机记录，不会删除原图。浏览器版不会因保存元数据而自动获得文件读取权限。
-- 位点地图默认加载随应用提供的中国及港澳台离线 PMTiles 底图，瓦片覆盖 zoom 3–9；全国范围 zoom 10 已超出体积限制。PMTiles 为 88.6 MB，连同约 5.6 MB glyph 字体，地图资源共约 94.1 MB。地图视图可继续放大至 zoom 16；zoom 10–16 只放大 zoom 9 的现有瓦片，不会增加地图细节。也可选择本机 `.pmtiles` 文件替换底图，支持栅格瓦片、MVT 矢量瓦片，以及 Protomaps basemap 标准矢量图层。自选地图直接从文件分段读取，不复制、上传或写入项目数据库；刷新页面或重启应用后会恢复内置底图，自选地图需重新选择。Protomaps 地名使用随应用提供的离线 glyph 字体切片显示，不请求在线字体；其他 MVT 文件使用通用本地样式，目前不自动绘制文字标签。署名显示在地图面板说明中，请按地图文件要求保留 attribution。内置区域包从 Protomaps 2026-11-17 全球构建中按 Natural Earth 10m 国家边界裁切，范围为中国大陆、香港、澳门及台湾；底图数据包含 OpenStreetMap，依 ODbL 要求显示署名。地图 glyph 字体依据 SIL Open Font License (OFL) 分发，许可证随 `public/fonts/` 提供。MLT 瓦片格式暂不支持。
-- 浏览器使用 `localhost` 推理服务或 Electron 桌面版的内置推理服务时，原图只发送到本机服务；更改审核区的推理地址可能把影像发送到该地址，请仅填写可信的服务。
-- 导出包不含原图。DwC-A 使用内部文件名而非可访问的照片 URL。
-- MVP 导出字段映射仍需在正式提交前使用 Camtrap DP / GBIF IPT 官方校验器复核；GBIF 发布者须确认许可证、分类学与坐标基准。时间解析不擅自补充时区。
+- Project data is stored in local IndexedDB. Original photos are not copied into the database or app directory. During import, Wild Sift computes a SHA-256 fingerprint locally to identify duplicate images; the fingerprint is stored with the image record and project backup and is not uploaded. The Electron app stores original-image paths. If a source file is unavailable, it can be selected again or linked from a folder. Deleting an image or project removes only the local record, not the source file. In the browser app, saving metadata does not grant ongoing access to image files.
+- The site map uses an offline PMTiles basemap of mainland China, Hong Kong, Macao, and Taiwan, bundled with the app and covering zoom levels 3–9. A nationwide zoom 10 exceeds the package size limit. The PMTiles file is 88.6 MB; with about 5.6 MB of glyph fonts, map resources total about 94.1 MB. The map can zoom to level 16, but levels 10–16 enlarge the existing zoom 9 tiles and add no detail. A local `.pmtiles` file can replace the built-in basemap. Raster tiles, MVT vector tiles, and Protomaps basemap standard vector layers are supported. A selected map is read in segments from the local file; it is not copied, uploaded, or stored in project data. The built-in basemap returns after reload or restart, and a custom map must be selected again. Protomaps place names use bundled offline glyph tiles; no online fonts are requested. Other MVT files use a generic local style and do not automatically render text labels. Attribution is shown in the map panel and must be retained as required by the map source. The built-in regional package is clipped from the Protomaps 2026-11-17 global build using Natural Earth 10m country boundaries. Its basemap data includes OpenStreetMap and displays attribution as required by ODbL. Map glyph fonts are distributed under the SIL Open Font License (OFL), included in `public/fonts/`. MLT tiles are not supported.
+- When using the local inference service or the Electron app's built-in service, original images are sent only to that local service. Changing the inference URL may send images to that server; use only a trusted endpoint.
+- Exports do not contain original images. DwC-A uses internal filenames rather than accessible photo URLs.
+- Export field mappings are an MVP and should be checked with the official Camtrap DP / GBIF IPT validators before formal submission. GBIF publishers should confirm licenses, taxonomy, and coordinate reference systems. Time parsing does not infer a missing time zone.
 
-## 位点 CSV
+## Site CSV
 
-CSV 首行应包含以下字段（支持英文或中文列名）：`siteId` / `位点ID`、`siteName` / `位点名称`、`lon` / `经度`、`lat` / `纬度`；可选 `habitat` / `生境类型`、`deploymentStart` / `布设开始时间`、`deploymentEnd` / `布设结束时间`。位点地图页面提供可直接导入的 CSV 样例下载；样例坐标和时间仅供演示，请替换成实际数据。标准导出需要准确的布设起止时间；请提供有效的 ISO 8601 日期时间（例如 `2025-07-12T08:00:00`），不要用照片时间代替。坐标输入应为 WGS84 经度、纬度。
+The first CSV row must include these columns (English or Chinese headers are supported): `siteId` / `位点ID`, `siteName` / `位点名称`, `lon` / `经度`, and `lat` / `纬度`. Optional columns are `habitat` / `生境类型`, `deploymentStart` / `布设开始时间`, and `deploymentEnd` / `布设结束时间`. The site map provides a downloadable CSV example; its coordinates and dates are for demonstration only and should be replaced. Standard exports require valid deployment start and end times. Use valid ISO 8601 date-times such as `2025-07-12T08:00:00`; do not substitute photo timestamps. Coordinates must use WGS84 longitude and latitude.
 
-缺少位点 ID 或坐标无效、重复时，导入会报告对应记录号并拒绝整个清单，不会静默跳过错误行或部分替换现有位点。
+If a site ID is missing or coordinates are invalid or duplicated, import reports the row number and rejects the entire list. It does not silently skip invalid rows or partially replace existing sites.
 
-创建项目时可明确选择相机时区。未知时区保持空值，不会自动套用 UTC 或 UTC+8；Camtrap DP / DwC-A 的时间字段在缺少时区时留空，并会在质控中提示。
+Choose the camera time zone explicitly when creating a project. Leave unknown time zones blank; Wild Sift does not default them to UTC or UTC+8. When a time zone is missing, Camtrap DP / DwC-A time fields are left blank and a quality warning is shown.
 
 ## License
 
-MIT
+Wild Sift application code is licensed under the [MIT License](LICENSE). Sample camera-trap images in `test-data/camera-traps/` are third-party material from Caltech Camera Traps (LILA), licensed under CDLA-Permissive 1.0. See the [test-image notes](test-data/camera-traps/README.md) for attribution and selection details.

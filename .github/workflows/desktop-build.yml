@@ -45,6 +45,12 @@ jobs:
             backend/requirements.txt
             backend/requirements-detector.txt
             backend/requirements-desktop.txt
+      - name: Set Python executable for Windows build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $python = (python -c "import sys; print(sys.executable)").Trim()
+          "PYTHON=$python" >> $env:GITHUB_ENV
       - uses: actions/cache@v5
         with:
           path: backend/models/speciesnet
