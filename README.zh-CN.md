@@ -159,7 +159,7 @@ $env:PYTHON = (Join-Path (Get-Location).Path '.venv-desktop\Scripts\python.exe')
 npm run electron:dist
 ```
 
-Windows 打包时，构建脚本会解析所选解释器，并在虚拟环境和基础 Python 安装（包括其 `Scripts`、`DLLs` 目录）中查找 PyTorch 运行时所需的 `msvcp140.dll` 和 `vcruntime140_threads.dll`，再将它们加入安装包。任一文件缺失时，构建会报错并列出检查过的路径。桌面构建 workflow 会将 `PYTHON` 设置为解释器的绝对路径。
+Windows 打包时，构建脚本会解析所选解释器，并依次在虚拟环境、基础 Python 安装（包括其 `Scripts`、`DLLs` 目录）和 Windows `System32` 目录中查找 PyTorch 运行时所需的 `msvcp140.dll` 和 `vcruntime140_threads.dll`，再将它们加入安装包。任一文件缺失时，构建会报错并列出检查过的路径。桌面构建 workflow 会将 `PYTHON` 设置为解释器的绝对路径。
 
 安装包输出到 `release/`：macOS 为 DMG、Windows 为 NSIS 安装程序、Linux 为 AppImage。请分别在对应系统上运行构建命令。
 
