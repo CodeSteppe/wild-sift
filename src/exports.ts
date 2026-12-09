@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { createProjectBackup } from './backup'
+import { DATA_LICENSE_OPTIONS } from './dataLicense'
 import { getImageObservations, isImageReviewed, type ObservationAnnotation } from './observationState'
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset } from './parsing'
 import type { ImageRecord, Project } from './types'
@@ -89,6 +90,14 @@ export async function exportWorkbook(project: Project, images: ImageRecord[]): P
 
 export async function exportCamtrap(project: Project, images: ImageRecord[]): Promise<void> {
   const rows = getVerifiedRows(project, images)
+  const dataLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.dataLicense)
+  const mediaLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.mediaLicense)
+  const publicLicenses = dataLicense?.uri && mediaLicense?.uri
+    ? [
+        { name: dataLicense.value, path: dataLicense.uri, title: dataLicense.title, scope: 'data' },
+        { name: mediaLicense.value, path: mediaLicense.uri, title: mediaLicense.title, scope: 'media' },
+      ]
+    : undefined
   const media = rows.map(({ image, site }) => ({
     mediaID: image.id,
     deploymentID: site?.siteId || image.siteId || '',
@@ -225,6 +234,7 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
       individualAnimals: detections.some((detection) => Boolean(detection.individualID)),
       observationLevel: ['media'],
     },
+    ...(publicLicenses ? { licenses: publicLicenses } : {}),
     spatial,
     temporal: {
       start: project.sites.map((site) => site.deploymentStart).filter(Boolean).sort()[0]?.slice(0, 10) || '',
@@ -246,20 +256,23 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
 
 export async function exportDwca(project: Project, images: ImageRecord[]): Promise<void> {
   const rows = getVerifiedRows(project, images)
+  const dataLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.dataLicense)
+  const mediaLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.mediaLicense)
+  const dataLicenseUri = dataLicense?.uri ?? ''
+  const mediaLicenseUri = mediaLicense?.uri ?? ''
   const occurrenceEntries = rows.flatMap(({ image, site, observations }) => observations.flatMap((observation) => {
     const { annotation, detection, detectionIndex } = observation
     if (isFalseTrigger(annotation) || annotation.category !== 'animal') return []
     const occurrenceID = detection
       ? `urn:wild-sift:occurrence:${image.id}:${detection.id || (detectionIndex ?? 0) + 1}`
       : `urn:uuid:${image.id}`
-    const bboxRemarks = detection
-      ? `bboxX=${detection.bbox[0]}; bboxY=${detection.bbox[1]}; bboxWidth=${detection.bbox[2] - detection.bbox[0]}; bboxHeight=${detection.bbox[3] - detection.bbox[1]}`
-      : undefined
     return [{
       image,
+      detection,
+      detectionIndex,
       occurrence: {
         occurrenceID,
-        basisOfRecord: 'HumanObservation',
+        basisOfRecord: 'MachineObservation',
         scientificName: annotation.scientificName || '',
         vernacularName: annotation.taxonName || '',
         eventDate: camtrapTimestamp(image.captureTime, project.timezoneOffset),
@@ -272,11 +285,11 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
         occurrenceRemarks: [
           `cameraId=${image.cameraId || ''}`,
           `siteId=${image.siteId || ''}`,
-          ...(detection ? [`detectionID=${detection.id || (detectionIndex ?? 0) + 1}`, bboxRemarks] : []),
+          ...(detection ? [`detectionID=${detection.id || (detectionIndex ?? 0) + 1}`] : []),
         ].join('; '),
         individualCount: annotation.count ?? 1,
         occurrenceStatus: 'present',
-        license: '',
+        license: dataLicenseUri,
       },
     }]
   }))
@@ -287,18 +300,85 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
     type: 'StillImage',
     title: image.fileName,
     format: 'image/jpeg',
-    license: '',
+    license: mediaLicenseUri,
     created: camtrapTimestamp(image.captureTime, project.timezoneOffset),
     creator: project.lead || '',
     accessURI: '',
     references: `urn:uuid:${image.id}`,
   }))
   const multimediaColumns = ['identifier', 'type', 'title', 'format', 'license', 'created', 'creator', 'accessURI', 'references']
-  const meta = `<?xml version="1.0" encoding="UTF-8"?>\n<archive xmlns="http://rs.tdwg.org/dwc/text/">\n  <core encoding="UTF-8" fieldsTerminatedBy="\\t" linesTerminatedBy="\\n" fieldsEnclosedBy="" ignoreHeaderLines="1" rowType="http://rs.tdwg.org/dwc/terms/Occurrence">\n    <files><location>occurrence.txt</location></files>\n    <id index="0"/>\n    ${['basisOfRecord','scientificName','vernacularName','eventDate','decimalLatitude','decimalLongitude','geodeticDatum','identifiedBy','identificationDate','identificationRemarks','occurrenceRemarks','individualCount','occurrenceStatus','license'].map((term, index) => `<field index="${index + 1}" term="http://rs.tdwg.org/dwc/terms/${term}"/>`).join('\n    ')}\n  </core>\n  <extension rowType="http://rs.gbif.org/terms/1.0/Multimedia">\n    <files><location>multimedia.txt</location></files>\n    <coreid index="0"/>\n    ${multimediaColumns.map((term, index) => `<field index="${index + 1}" term="http://purl.org/dc/terms/${term}"/>`).join('\n    ')}\n  </extension>\n</archive>`
+  const measurementColumns = [
+    'measurementType',
+    'measurementValue',
+    'measurementUnit',
+    'measurementDeterminedDate',
+    'measurementDeterminedBy',
+    'measurementMethod',
+    'measurementRemarks',
+  ]
+  const measurements = occurrenceEntries.flatMap(({ occurrence, detection, detectionIndex }) => {
+    if (!detection) return []
+    const detectionId = detection.id || String((detectionIndex ?? 0) + 1)
+    const determined = {
+      coreid: occurrence.occurrenceID,
+      measurementDeterminedDate: occurrence.identificationDate,
+      measurementDeterminedBy: occurrence.identifiedBy,
+      measurementRemarks: `detectionID=${detectionId}`,
+    }
+    const detectorConfidence = detection.detectorConfidence ?? detection.confidence
+    const speciesNetConfidence = detection.speciesNetConfidence ?? detection.speciesPrediction?.confidence
+    return [
+      {
+        ...determined,
+        measurementType: 'boundingBox',
+        measurementValue: JSON.stringify([
+          detection.bbox[0],
+          detection.bbox[1],
+          detection.bbox[2] - detection.bbox[0],
+          detection.bbox[3] - detection.bbox[1],
+        ]),
+        measurementUnit: 'normalized coordinates',
+        measurementMethod: 'MegaDetector',
+      },
+      ...(detectorConfidence === undefined || detectorConfidence === null ? [] : [{
+        ...determined,
+        measurementType: 'detectionConfidence',
+        measurementValue: String(detectorConfidence),
+        measurementUnit: 'probability',
+        measurementMethod: 'MegaDetector',
+      }]),
+      ...(speciesNetConfidence === undefined || speciesNetConfidence === null ? [] : [{
+        ...determined,
+        measurementType: 'speciesNetConfidence',
+        measurementValue: String(speciesNetConfidence),
+        measurementUnit: 'probability',
+        measurementMethod: 'SpeciesNet',
+      }]),
+    ]
+  })
+  const meta = `<?xml version="1.0" encoding="UTF-8"?>
+<archive xmlns="http://rs.tdwg.org/dwc/text/">
+  <core encoding="UTF-8" fieldsTerminatedBy="\\t" linesTerminatedBy="\\n" fieldsEnclosedBy="" ignoreHeaderLines="1" rowType="http://rs.tdwg.org/dwc/terms/Occurrence">
+    <files><location>occurrence.txt</location></files>
+    <id index="0"/>
+    ${['basisOfRecord', 'scientificName', 'vernacularName', 'eventDate', 'decimalLatitude', 'decimalLongitude', 'geodeticDatum', 'identifiedBy', 'identificationDate', 'identificationRemarks', 'occurrenceRemarks', 'individualCount', 'occurrenceStatus', 'license'].map((term, index) => `<field index="${index + 1}" term="http://rs.tdwg.org/dwc/terms/${term}"/>`).join('\n    ')}
+  </core>
+  <extension rowType="http://rs.gbif.org/terms/1.0/Multimedia">
+    <files><location>multimedia.txt</location></files>
+    <coreid index="0"/>
+    ${multimediaColumns.map((term, index) => `<field index="${index + 1}" term="http://purl.org/dc/terms/${term}"/>`).join('\n    ')}
+  </extension>
+  <extension rowType="http://rs.tdwg.org/dwc/terms/MeasurementOrFact">
+    <files><location>measurementOrFact.txt</location></files>
+    <coreid index="0"/>
+    ${measurementColumns.map((term, index) => `<field index="${index + 1}" term="http://rs.tdwg.org/dwc/terms/${term}"/>`).join('\n    ')}
+  </extension>
+</archive>`
   const occurrenceColumns = ['occurrenceID', 'basisOfRecord', 'scientificName', 'vernacularName', 'eventDate', 'decimalLatitude', 'decimalLongitude', 'geodeticDatum', 'identifiedBy', 'identificationDate', 'identificationRemarks', 'occurrenceRemarks', 'individualCount', 'occurrenceStatus', 'license']
   const zip = new JSZip()
   zip.file('occurrence.txt', tsv(occurrences, occurrenceColumns))
   zip.file('multimedia.txt', tsv(media.map(({ coreid, ...fields }) => ({ coreid, ...fields })), ['coreid', ...multimediaColumns]))
+  zip.file('measurementOrFact.txt', tsv(measurements, ['coreid', ...measurementColumns]))
   zip.file('meta.xml', meta)
   zip.file('README-export.txt', exportReadme(project, 'Darwin Core Archive', occurrences.length))
   const blob = await zip.generateAsync({ type: 'blob' })
@@ -318,11 +398,21 @@ function exportReadme(project: Project, format: string, count: number): string {
     `格式：${format}`,
     `导出人工复核记录：${count}`,
     `相机时区：${project.timezoneOffset || '未设置；不擅自推定'}`,
-    '数据许可证未指定；公开或提交前请确认并填写适用许可证。',
+    `数据许可证（元数据）：${licenseDescription(project.dataLicense)}`,
+    `影像许可证：${licenseDescription(project.mediaLicense)}`,
+    'Camtrap DP 仅在数据和影像许可均为公开许可证时写入许可证信息。',
     '坐标基准：WGS84（如位点坐标填写正确）',
     '本包不包含原始影像，影像由调查方本地存档。',
     '未复核记录不会进入本导出包。',
   ].join('\n')
+}
+
+function licenseDescription(value?: Project['dataLicense']): string {
+  const license = DATA_LICENSE_OPTIONS.find((option) => option.value === value)
+  if (!license) return '未设置；公开或提交前请确认并填写适用许可证。'
+  return license.uri
+    ? `${license.label} (${license.uri})`
+    : '不公开（不提供公开授权）。'
 }
 
 function camtrapTimestamp(value?: string, timezoneOffset?: string): string {

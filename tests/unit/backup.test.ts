@@ -11,6 +11,8 @@ const project: Project = {
   notes: '',
   createdAt: '2025-01-01T00:00:00Z',
   sites: [],
+  dataLicense: 'CC-BY-4.0',
+  mediaLicense: 'CC0-1.0',
 }
 
 const image: ImageRecord = {
@@ -76,6 +78,32 @@ describe('project backup schema', () => {
     }
 
     expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份影像记录无效')
+  })
+
+  it('rejects unsupported project data licenses', () => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      project: { ...project, dataLicense: 'custom-license' },
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份内容不符合项目数据结构')
+  })
+
+  it('rejects unsupported project media licenses', () => {
+    const backup = {
+      ...createProjectBackup(project, []),
+      project: { ...project, mediaLicense: 'custom-license' },
+    }
+
+    expect(() => parseProjectBackup(JSON.stringify(backup))).toThrow('备份内容不符合项目数据结构')
+  })
+
+  it('accepts older backups without project licenses', () => {
+    const legacyBackup = createProjectBackup(project, [])
+    delete legacyBackup.project.dataLicense
+    delete legacyBackup.project.mediaLicense
+
+    expect(parseProjectBackup(JSON.stringify(legacyBackup)).project).toEqual(legacyBackup.project)
   })
 
   it('rejects detections with non-normalized bounding boxes', () => {

@@ -184,7 +184,25 @@ test('annotates multiple detections independently and exports one observation pe
     'Panthera uncia',
     'Sus scrofa',
   ])
-  expect(occurrenceData[0]?.[occurrenceHeader.indexOf('occurrenceRemarks')]).toContain('bboxX=0.05')
+  expect(occurrenceData[0]?.[occurrenceHeader.indexOf('occurrenceRemarks')]).not.toContain('bboxX=')
+  const measurements = parseTsvRows(await readZipEntry(dwca, 'measurementOrFact.txt'))
+  const measurementHeader = measurements[0]!
+  const measurementData = measurements.slice(1)
+  const boundingBoxes = measurementData.filter(
+    (row) => row[measurementHeader.indexOf('measurementType')] === 'boundingBox',
+  )
+  expect(boundingBoxes).toHaveLength(2)
+  const firstBoundingBox = JSON.parse(
+    boundingBoxes[0]![measurementHeader.indexOf('measurementValue')]!,
+  ) as number[]
+  expect(firstBoundingBox[0]).toBeCloseTo(0.05)
+  expect(firstBoundingBox[1]).toBeCloseTo(0.1)
+  expect(firstBoundingBox[2]).toBeCloseTo(0.35)
+  expect(firstBoundingBox[3]).toBeCloseTo(0.7)
+  expect(measurementData.map((row) => row[measurementHeader.indexOf('measurementType')]))
+    .toContain('detectionConfidence')
+  expect(measurementData.map((row) => row[measurementHeader.indexOf('measurementType')]))
+    .toContain('speciesNetConfidence')
 
   const multimedia = parseTsvRows(await readZipEntry(dwca, 'multimedia.txt'))
   expect(multimedia).toHaveLength(3)
@@ -413,7 +431,15 @@ test('marks a false-positive target without excluding real targets from standard
   const occurrenceHeader = occurrences[0]!
   const occurrence = occurrences[1]!
   expect(occurrence[occurrenceHeader.indexOf('scientificName')]).toBe('Sus scrofa')
-  expect(occurrence[occurrenceHeader.indexOf('occurrenceRemarks')]).toContain('bboxX=0.55')
+  expect(occurrence[occurrenceHeader.indexOf('occurrenceRemarks')]).not.toContain('bboxX=')
+  const measurements = parseTsvRows(await readZipEntry(dwca, 'measurementOrFact.txt'))
+  const measurementHeader = measurements[0]!
+  const falseTriggerBbox = measurements.slice(1).find(
+    (row) => row[measurementHeader.indexOf('measurementType')] === 'boundingBox',
+  )
+  expect(falseTriggerBbox).toBeDefined()
+  expect(JSON.parse(falseTriggerBbox![measurementHeader.indexOf('measurementValue')]!)[0])
+    .toBeCloseTo(0.55)
 
   const workbookBytes = await saveDownload(
     page,
@@ -721,7 +747,8 @@ test('warns about missing Camtrap DP requirements but allows export', async ({ p
   await page.locator('.action-save-later').click()
 
   await page.getByRole('button', { name: '数据导出' }).click()
-  await expect(page.locator('.export-warning')).toContainText('必填信息缺失或无效')
+  await expect(page.locator('.export-warning').filter({ hasText: '必填信息缺失或无效' }))
+    .toContainText('必填信息缺失或无效')
   const camtrapButton = page.locator('.export-featured button')
   await expect(camtrapButton).toBeEnabled()
   const archiveBytes = await saveDownload(

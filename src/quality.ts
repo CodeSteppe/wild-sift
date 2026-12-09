@@ -1,5 +1,6 @@
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset } from './parsing'
 import { isImageReviewed } from './observationState'
+import { DATA_LICENSE_OPTIONS } from './dataLicense'
 import type { ImageRecord, Project } from './types'
 
 export interface QualityIssue {
@@ -16,6 +17,24 @@ export function findQualityIssues(
   checkedAt = new Date(),
 ): QualityIssue[] {
   const issues: QualityIssue[] = []
+  if (project && records.some(isImageReviewed)) {
+    const dataLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.dataLicense)
+    const mediaLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.mediaLicense)
+    if (!project.dataLicense) {
+      issues.push({
+        title: '项目未设置数据许可证',
+        detail: '公开提交前请确认授权，并在项目导出设置中选择数据许可证；不公开的数据可明确选择“不公开”。',
+        type: 'license',
+      })
+    }
+    if ((dataLicense?.uri || mediaLicense?.uri) && (!dataLicense?.uri || !mediaLicense?.uri)) {
+      issues.push({
+        title: 'Camtrap DP 许可范围不完整',
+        detail: 'Camtrap DP 需要分别声明数据和影像许可；仅在两项均为公开许可证时才会写入许可信息。',
+        type: 'license',
+      })
+    }
+  }
   for (const site of project?.sites ?? []) {
     if (!Number.isFinite(site.lon) || !Number.isFinite(site.lat) || Math.abs(site.lon) > 180 || Math.abs(site.lat) > 90) {
       issues.push({

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { saveImages, saveProject } from './db'
+import { DATA_LICENSE_OPTIONS } from './dataLicense'
 import { messageOf } from './errorMessage'
 import { isValidTimezoneOffset } from './parsing'
 import { findQualityIssues, type QualityIssue } from './quality'
@@ -25,6 +26,8 @@ const errorMessage = ref('')
 const showProjectForm = ref(false)
 const showProjectTimezoneModal = ref(false)
 const projectTimezoneDraft = ref('')
+const projectDataLicenseDraft = ref<Project['dataLicense'] | ''>('')
+const projectMediaLicenseDraft = ref<Project['mediaLicense'] | ''>('')
 const siteFileInput = ref<HTMLInputElement | null>(null)
 const modalSiteFileInput = ref<HTMLInputElement | null>(null)
 const backupInput = ref<HTMLInputElement | null>(null)
@@ -39,6 +42,8 @@ const projectForm = reactive<ProjectFormState>({
   sites: [],
   timezoneOffset: '',
   samplingDesign: 'opportunistic',
+  dataLicense: '',
+  mediaLicense: '',
 })
 let noticeTimer = 0
 
@@ -168,13 +173,15 @@ const {
 
 const detectorLoading = computed(() => isDesktop.value && detectorStatus.value.state === 'loading')
 
-function openProjectTimezoneSettings(): void {
+function openProjectExportSettings(): void {
   if (!currentProject.value) return
   projectTimezoneDraft.value = currentProject.value.timezoneOffset ?? ''
+  projectDataLicenseDraft.value = currentProject.value.dataLicense ?? ''
+  projectMediaLicenseDraft.value = currentProject.value.mediaLicense ?? ''
   showProjectTimezoneModal.value = true
 }
 
-async function saveProjectTimezone(): Promise<void> {
+async function saveProjectExportSettings(): Promise<void> {
   const project = currentProject.value
   if (!project) return
   const input = projectTimezoneDraft.value.trim()
@@ -183,12 +190,17 @@ async function saveProjectTimezone(): Promise<void> {
     showError('时区格式无效，请填写 Z 或 ±HH:MM（例如 +08:00）。')
     return
   }
-  const updatedProject = { ...project, timezoneOffset: timezoneOffset || undefined }
+  const updatedProject = {
+    ...project,
+    timezoneOffset: timezoneOffset || undefined,
+    dataLicense: projectDataLicenseDraft.value || undefined,
+    mediaLicense: projectMediaLicenseDraft.value || undefined,
+  }
   if (!await persistProject(updatedProject)) return
   currentProject.value = updatedProject
   projects.value = projects.value.map((item) => item.id === updatedProject.id ? updatedProject : item)
   showProjectTimezoneModal.value = false
-  notify('项目相机时区已更新。')
+  notify('项目导出设置已更新。')
 }
 
 function handleReviewListPageInput(event: Event): void {
@@ -282,6 +294,31 @@ const filteredPendingRecords = computed(() => filteredRecords.value.filter((reco
 const unresolvedRecords = computed(() => records.value.filter((record) => !record.captureTime || !record.cameraId))
 const qualityCheckedAt = ref(new Date())
 const qualityIssues = computed(() => findQualityIssues(records.value, currentProject.value, qualityCheckedAt.value))
+const projectDataLicenseLabel = computed(() =>
+  DATA_LICENSE_OPTIONS.find((option) => option.value === currentProject.value?.dataLicense)?.label ?? '未设置',
+)
+const projectMediaLicenseLabel = computed(() =>
+  DATA_LICENSE_OPTIONS.find((option) => option.value === currentProject.value?.mediaLicense)?.label ?? '未设置',
+)
+const exportLicenseWarning = computed(() => {
+  const project = currentProject.value
+  if (!project) return null
+  const dataLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.dataLicense)
+  if (!dataLicense?.uri) {
+    return {
+      title: dataLicense?.value === 'not-public' ? '项目数据标记为不公开' : '未设置公开的数据许可证',
+      detail: 'DwC-A 的 Occurrence license 字段将保持为空，Camtrap DP 也会省略许可信息；如需向 GBIF IPT 公开提交，请选择数据许可证。',
+    }
+  }
+  const mediaLicense = DATA_LICENSE_OPTIONS.find((option) => option.value === project.mediaLicense)
+  if (!mediaLicense?.uri) {
+    return {
+      title: mediaLicense?.value === 'not-public' ? '原图标记为不公开' : '未设置公开的影像许可证',
+      detail: 'DwC-A Multimedia 将不声明影像许可；Camtrap DP 只有在数据和影像均设置公开许可证时才写入许可证信息。',
+    }
+  }
+  return null
+})
 const camtrapExportWarnings = computed(() => {
   const reviewedIds = new Set(records.value.filter(isImageReviewed).map((record) => record.id))
   const requiredFieldIssueTypes = new Set(['site', 'deployment', 'timezone', 'metadata'])
@@ -297,7 +334,11 @@ function openQualityIssue(issue: QualityIssue): void {
     return
   }
   if (issue.type === 'timezone') {
-    openProjectTimezoneSettings()
+    openProjectExportSettings()
+    return
+  }
+  if (issue.type === 'license') {
+    openProjectExportSettings()
     return
   }
   const site = currentProject.value?.sites.find((item) => item.siteId === issue.siteId)
@@ -562,7 +603,9 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
             <span><small>项目创建于</small><b>{{ formatDate(currentProject.createdAt) }}</b></span>
             <span><small>位点</small><b>{{ currentProject.sites.length }} 个</b></span>
             <span><small>相机时区</small><b>{{ currentProject.timezoneOffset || '未设置' }}</b></span>
-            <button class="text-button" @click="openProjectTimezoneSettings">设置时区</button>
+            <span><small>数据许可证</small><b>{{ projectDataLicenseLabel }}</b></span>
+            <span><small>影像许可证</small><b>{{ projectMediaLicenseLabel }}</b></span>
+            <button class="text-button" @click="openProjectExportSettings">项目导出设置</button>
             <button class="text-button danger-text" @click="deleteCurrentProject">删除项目</button>
           </div>
           <div class="stats-grid">
@@ -878,7 +921,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
           <div class="quality-summary"><div class="quality-symbol" :class="{ 'quality-ok': qualityIssues.length === 0 && records.length }">{{ qualityIssues.length ? '!' : '✓' }}</div><div><b>{{ qualityIssues.length ? `${qualityIssues.length} 项需要检查` : records.length ? '当前数据检查通过' : '等待导入数据' }}</b><small>{{ records.length ? `检查了 ${records.length} 条影像记录与 ${currentProject.sites.length} 个位点` : '导入影像或位点清单后会显示检查结果' }}</small></div><span class="quality-count">{{ qualityIssues.length.toString().padStart(2, '0') }} <small>ISSUES</small></span></div>
           <div class="quality-metrics"><article><span>待补元数据影像</span><b>{{ unresolvedRecords.length }}</b><small>缺少时间或相机编号</small></article><article><span>缺少位点</span><b>{{ records.filter(record => isImageReviewed(record) && !record.annotation?.isFalseTrigger && !record.siteId).length }}</b><small>已审核的观察记录</small></article><article><span>布设信息缺失</span><b>{{ currentProject.sites.filter(site => !site.deploymentStart || !site.deploymentEnd).length }}</b><small>位点起止时间</small></article><article><span>未来时间</span><b>{{ qualityIssues.filter(issue => issue.type === 'time').length }}</b><small>拍摄时间超过当前日期</small></article></div>
           <div class="panel issue-panel"><div class="panel-heading"><div><div class="eyebrow muted-eyebrow">REVIEW ITEMS</div><h2>需要关注 <span>{{ qualityIssues.length }}</span></h2></div><span v-if="qualityIssues.length" class="issue-label">建议导出前检查</span></div>
-            <div v-if="qualityIssues.length" class="issue-list"><button v-for="(issue, index) in qualityIssues" :key="`${issue.title}-${index}`" class="issue-row" @click="openQualityIssue(issue)"><span class="issue-warning">{{ issue.type === 'duplicate' ? '⧉' : '!' }}</span><span><b>{{ issue.title }}</b><small>{{ issue.detail }}</small></span><span class="issue-type">{{ issue.type === 'metadata' ? '元数据' : issue.type === 'camera' ? '相机' : issue.type === 'site' ? '位点' : issue.type === 'time' || issue.type === 'timezone' ? '时间' : issue.type === 'deployment' ? '布设' : issue.type === 'taxon' ? '分类' : issue.type === 'empty-run' ? '空拍提示' : '重复' }}</span><span>→</span></button></div>
+            <div v-if="qualityIssues.length" class="issue-list"><button v-for="(issue, index) in qualityIssues" :key="`${issue.title}-${index}`" class="issue-row" @click="openQualityIssue(issue)"><span class="issue-warning">{{ issue.type === 'duplicate' ? '⧉' : '!' }}</span><span><b>{{ issue.title }}</b><small>{{ issue.detail }}</small></span><span class="issue-type">{{ issue.type === 'metadata' ? '元数据' : issue.type === 'camera' ? '相机' : issue.type === 'site' ? '位点' : issue.type === 'time' || issue.type === 'timezone' ? '时间' : issue.type === 'deployment' ? '布设' : issue.type === 'taxon' ? '分类' : issue.type === 'license' ? '许可证' : issue.type === 'empty-run' ? '空拍提示' : '重复' }}</span><span>→</span></button></div>
             <div v-else class="all-clear"><span>✓</span><b>{{ records.length ? '没有发现需要处理的问题' : '等待影像导入' }}</b><small>{{ records.length ? '你可以继续审核或导出数据。' : '导入影像后会自动检查元数据。' }}</small></div>
           </div>
           <div class="quality-footnote">自动检查仅作提示：连续空拍不阻止导出；请在导出前自行核对物种和坐标基准。</div>
@@ -887,6 +930,11 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
         <section v-else class="page-content export-page">
           <div class="page-title-row"><div><div class="eyebrow"><span class="eyebrow-dot"></span> EXPORT DATA</div><h1>导出调查数据</h1><p class="page-intro">将已人工复核的数据打包为可交换格式。原始照片不会包含在导出文件中。</p></div><span class="export-ready"><i></i> 本地生成 · 不经服务器</span></div>
           <div class="export-summary"><div class="summary-icon">⇧</div><div><b>{{ reviewedRecords }} 张已审核影像</b><small>各格式导出行数可能不同：Camtrap DP 媒体表按影像计，观察表包含整图空拍 blank、排除单框误检；DwC-A 只收录动物；Excel 按已复核观察列出，包含误检标记。项目备份包含全部标注和检测结果。</small></div><button class="text-button" @click="view = 'quality'">查看质控报告 →</button></div>
+          <div v-if="exportLicenseWarning" class="export-warning" role="status">
+            <span>!</span>
+            <div><b>{{ exportLicenseWarning.title }}</b><small>{{ exportLicenseWarning.detail }}</small></div>
+            <button class="text-button" @click="openProjectExportSettings">设置许可证</button>
+          </div>
           <div v-if="camtrapExportWarnings.length" class="export-warning" role="status">
             <span>!</span>
             <div><b>Camtrap DP 有 {{ camtrapExportWarnings.length }} 项必填信息缺失或无效</b><small>仍可继续导出，但生成的数据包可能无法通过标准校验。请查看质控报告补充位点、布设时间、拍摄时间或媒体路径。</small></div>
@@ -894,7 +942,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
           </div>
           <div class="export-grid">
             <article class="export-card export-featured"><div class="export-card-top"><span class="export-file-icon camtrap-icon">DP</span><span class="standard-tag">RECOMMENDED</span></div><div class="eyebrow muted-eyebrow">CAMERA TRAP DATA PACKAGE</div><h2>Camtrap DP</h2><p>面向红外相机调查的开放数据包，包含位点、影像索引与人工复核观测。适合项目归档和生态平台交换。</p><div class="export-includes"><span>deployments.csv</span><span>media.csv</span><span>observations.csv</span></div><button class="button button-dark" :disabled="!reviewedRecords" @click="exportSafely('camtrap')">导出 Camtrap DP <span>↗</span></button><small class="export-card-note">只包含元数据与标注，不包含原始照片。</small></article>
-            <article class="export-card"><div class="export-card-top"><span class="export-file-icon dwc-icon">DwC</span><span class="version-tag">DARWIN CORE</span></div><div class="eyebrow muted-eyebrow">DARWIN CORE ARCHIVE</div><h2>DwC-A</h2><p>输出 occurrence 主表与 multimedia 扩展，可用于 GBIF IPT 等生物多样性数据工作流。</p><div class="export-includes"><span>occurrence.txt</span><span>multimedia.txt</span><span>meta.xml</span></div><button class="button button-outline" :disabled="!reviewedRecords" @click="exportSafely('dwca')">导出 DwC-A <span>↗</span></button><small class="export-card-note">提交 GBIF 前请检查许可证与分类信息。</small></article>
+            <article class="export-card"><div class="export-card-top"><span class="export-file-icon dwc-icon">DwC</span><span class="version-tag">DARWIN CORE</span></div><div class="eyebrow muted-eyebrow">DARWIN CORE ARCHIVE</div><h2>DwC-A</h2><p>输出 occurrence 主表、multimedia 与 measurementOrFact 扩展，可用于 GBIF IPT 等生物多样性数据工作流。</p><div class="export-includes"><span>occurrence.txt</span><span>multimedia.txt</span><span>measurementOrFact.txt</span></div><button class="button button-outline" :disabled="!reviewedRecords" @click="exportSafely('dwca')">导出 DwC-A <span>↗</span></button><small class="export-card-note">提交 GBIF 前请检查许可证与分类信息。</small></article>
             <article class="export-card"><div class="export-card-top"><span class="export-file-icon xlsx-icon">XLS</span><span class="version-tag">SPREADSHEET</span></div><div class="eyebrow muted-eyebrow">DOMESTIC FIELD LOG</div><h2>调查台账 Excel</h2><p>便于日常汇总和报告整理的调查记录表，包含相机、位点、时间和物种标注信息。</p><div class="export-includes"><span>.xlsx</span><span>中文字段</span><span>已审核记录</span></div><button class="button button-outline" :disabled="!reviewedRecords" @click="exportSafely('excel')">导出台账 <span>↗</span></button><small class="export-card-note">使用 Excel 或兼容表格软件打开。</small></article>
           </div>
           <div class="backup-card"><span class="backup-icon">◫</span><div><b>项目备份包</b><small>将项目配置、位点、全部标注和检测框导出为 JSON。导入另一台设备后，需重新选择原始影像。</small></div><button class="button button-outline button-small" @click="exportSafely('backup')">下载 JSON 备份 <span>↗</span></button></div>
@@ -913,16 +961,18 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
         <label class="modal-field"><span>调查区域</span><input v-model="projectForm.region" placeholder="保护区 / 样区名称" /></label>
         <label class="modal-field"><span>备注</span><textarea v-model="projectForm.notes" rows="2" placeholder="本次调查的补充说明…" /></label>
         <div class="modal-field-row"><label class="modal-field"><span>相机时区 <i>导出必需</i></span><select v-model="projectForm.timezoneOffset"><option value="">未知</option><option value="Z">UTC</option><option value="+08:00">UTC+08:00</option><option value="+07:00">UTC+07:00</option><option value="+09:00">UTC+09:00</option><option value="+01:00">UTC+01:00</option><option value="-05:00">UTC-05:00</option><option value="-06:00">UTC-06:00</option></select></label><label class="modal-field"><span>调查设计</span><select v-model="projectForm.samplingDesign"><option value="opportunistic">机会布设</option><option value="targeted">目标物种</option><option value="simpleRandom">简单随机</option><option value="systematicRandom">系统随机</option><option value="clusteredRandom">集群随机</option><option value="experimental">实验设计</option></select></label></div>
+        <div class="modal-field-row license-field-row"><label class="modal-field"><span>数据许可证</span><select v-model="projectForm.dataLicense" aria-label="数据许可证"><option value="">未设置</option><option v-for="license in DATA_LICENSE_OPTIONS" :key="license.value" :value="license.value">{{ license.label }}</option></select><small class="field-hint">用于项目元数据；仅在你有权授权时选择公开许可。</small></label><label class="modal-field"><span>影像许可证</span><select v-model="projectForm.mediaLicense" aria-label="影像许可证"><option value="">未设置</option><option v-for="license in DATA_LICENSE_OPTIONS" :key="license.value" :value="license.value">{{ license.label }}</option></select><small class="field-hint">用于引用的原始照片；未授权公开时请选择“不公开”。</small></label></div>
         <div class="site-import-row"><div><b>预定义位点</b><small>{{ projectForm.sites.length ? `已载入 ${projectForm.sites.length} 个位点` : 'CSV 可含布设开始 / 结束时间（ISO 8601）' }}</small></div><button type="button" class="button button-outline button-small" @click="modalSiteFileInput?.click()">导入 CSV</button><input ref="modalSiteFileInput" class="visually-hidden" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" @change="loadSiteList" /></div>
         <div class="modal-actions"><button type="button" class="button button-outline" @click="showProjectForm = false">取消</button><button type="submit" class="button button-primary">创建项目 <span>→</span></button></div>
       </form>
     </div>
 
     <div v-if="showProjectTimezoneModal" class="modal-backdrop" @click.self="showProjectTimezoneModal = false">
-      <form class="project-modal timezone-settings-modal" @submit.prevent="saveProjectTimezone">
-        <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> PROJECT SETTINGS</div><h2>设置相机时区</h2><p>用于解释没有时区标记的拍摄和布设时间。</p></div><button type="button" class="modal-close" aria-label="关闭" @click="showProjectTimezoneModal = false">×</button></div>
+      <form class="project-modal timezone-settings-modal" @submit.prevent="saveProjectExportSettings">
+        <div class="modal-heading"><div><div class="eyebrow"><span class="eyebrow-dot"></span> PROJECT SETTINGS</div><h2>项目导出设置</h2><p>设置相机时区、项目数据和原图许可。</p></div><button type="button" class="modal-close" aria-label="关闭" @click="showProjectTimezoneModal = false">×</button></div>
         <label class="modal-field"><span>相机时区 <i>导出必需</i></span><input v-model="projectTimezoneDraft" placeholder="如 +08:00、-05:00 或 Z" /><small class="field-hint">留空表示未知；请勿猜测时区。支持 Z 或有效的 UTC 偏移 ±HH:MM。</small></label>
-        <div class="modal-actions"><button type="button" class="button button-outline" @click="showProjectTimezoneModal = false">取消</button><button type="submit" class="button button-primary">保存时区</button></div>
+        <div class="modal-field-row license-field-row"><label class="modal-field"><span>数据许可证</span><select v-model="projectDataLicenseDraft" aria-label="数据许可证"><option value="">未设置</option><option v-for="license in DATA_LICENSE_OPTIONS" :key="license.value" :value="license.value">{{ license.label }}</option></select><small class="field-hint">用于项目元数据；公开提交前确认你有权授权。</small></label><label class="modal-field"><span>影像许可证</span><select v-model="projectMediaLicenseDraft" aria-label="影像许可证"><option value="">未设置</option><option v-for="license in DATA_LICENSE_OPTIONS" :key="license.value" :value="license.value">{{ license.label }}</option></select><small class="field-hint">用于引用的原始照片；未授权公开时请选择“不公开”。</small></label></div>
+        <div class="modal-actions"><button type="button" class="button button-outline" @click="showProjectTimezoneModal = false">取消</button><button type="submit" class="button button-primary">保存设置</button></div>
       </form>
     </div>
   </div>

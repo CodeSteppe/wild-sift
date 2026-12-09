@@ -47,7 +47,7 @@ The project list appears when you first open the app. Select **“新建项目�
 
 ### Create a project
 
-Select **“新建项目” (New project)** on the project list and enter a project name. You can also enter the lead, year, region, notes, camera time zone, survey design, and predefined sites.
+Select **“新建项目” (New project)** on the project list and enter a project name. You can also enter the lead, year, region, notes, camera time zone, survey design, separate data and media licenses, and predefined sites.
 
 ![New project form](images/02-create-project.png)
 
@@ -55,6 +55,8 @@ Select **“新建项目” (New project)** on the project list and enter a proj
 
 - **Project name** is required.
 - **Camera time zone** is used to interpret capture and deployment times without an explicit time zone. Leave it blank if it is unknown; do not guess. The form provides common options. After creating the project, you can enter `Z` or a valid UTC offset such as `+08:00` in the project overview.
+- **Data license** is used by DwC-A Occurrence. Choose a public license only when you have the right to grant it; select **“不公开” (Not public)** or leave it unset otherwise.
+- **Media license** applies to the referenced original photos. Camtrap DP includes license metadata only when both the data and media scopes have public licenses.
 - **Predefined sites** can be imported from CSV when creating the project, or added later from the site map.
 
 ### Project overview
@@ -65,7 +67,7 @@ After opening a project, the sidebar provides **“项目概览” (Project over
 
 *Figure 3. Project overview. Select a statistics card to open all images, reviewed images, images pending review, or the site map.*
 
-Select **“设置时区” (Set time zone)** to change the camera time zone at any time.
+Select **“项目导出设置” (Project export settings)** to change the camera time zone and data or media licenses at any time.
 
 ![Camera time-zone settings in the project overview](images/06-timezone-settings.png)
 
@@ -234,7 +236,7 @@ Select an issue to jump to the relevant place:
 
 *Figure 9. Open the camera time-zone setting directly from a project time-zone warning.*
 
-Quality checks cover camera IDs, capture times, project time zone, site coordinates and associations, deployment start and end times, media paths, taxonomy, suspected duplicates, and sequences of blank images. Select **“重新检查” (Recheck)** to reevaluate time-related issues using the current time.
+Quality checks cover camera IDs, capture times, project time zone and license scopes, site coordinates and associations, deployment start and end times, media paths, taxonomy, suspected duplicates, and sequences of blank images. Select **“重新检查” (Recheck)** to reevaluate time-related issues using the current time.
 
 If required Camtrap DP fields are missing or invalid, the export page shows a warning but still allows file generation. Resolve quality issues first, then validate the package with the official Camtrap DP or GBIF validator. A sequence of blank images is a warning only and does not block export.
 
@@ -249,11 +251,11 @@ Data exports use reviewed records only. Each format applies additional filtering
 | Format | Contents | Use |
 |---|---|---|
 | Camtrap DP | ZIP with `deployments.csv`, `media.csv`, `observations.csv`, and a data-package descriptor | Camera-trap survey archiving and data exchange |
-| DwC-A | ZIP with `occurrence.txt`, `multimedia.txt`, and `meta.xml` | Darwin Core / GBIF workflows; animal Occurrences only |
+| DwC-A | ZIP with `occurrence.txt`, `multimedia.txt`, `measurementOrFact.txt`, and `meta.xml` | Darwin Core / GBIF workflows; animal Occurrences only |
 | Survey log (Excel) | `.xlsx` with cameras, sites, times, and reviewed observations | Day-to-day organization and reporting |
 | Project backup (JSON) | Project, site, detection-box, and annotation metadata | Move or save a project copy |
 
-The Camtrap DP media table has one row per reviewed image. Whole-image false triggers are recorded as `blank`; individual false-positive boxes are excluded from the observations table. DwC-A includes animal observations only. The reviewed-image count shown on the export page is not the row count for every format.
+The Camtrap DP media table has one row per reviewed image. Whole-image false triggers are recorded as `blank`; individual false-positive boxes are excluded from the observations table. DwC-A includes animal observations only, uses `MachineObservation`, and stores normalized bounding boxes and available model confidence values in `measurementOrFact.txt`. DwC-A uses the data license for Occurrence and the media license for Multimedia. Camtrap DP license metadata is included only when both scopes have public licenses. The reviewed-image count shown on the export page is not the row count for every format.
 
 ### Back up and restore
 

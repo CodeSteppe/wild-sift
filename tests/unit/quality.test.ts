@@ -106,10 +106,48 @@ describe('findQualityIssues', () => {
       .toContainEqual(expect.objectContaining({ type: 'site', recordId: linkedRecord.id }))
   })
 
+  it('requires a data license for reviewed records but accepts an explicit private choice', () => {
+    const blankRecord: ImageRecord = {
+      ...record,
+      annotation: {
+        verified: true,
+        isFalseTrigger: true,
+        category: 'false-trigger',
+        annotatedBy: 'Reviewer',
+        annotatedAt: '2025-07-12T08:00:00Z',
+      },
+      status: 'reviewed',
+    }
+
+    expect(findQualityIssues([blankRecord], project))
+      .toContainEqual(expect.objectContaining({ type: 'license' }))
+    expect(findQualityIssues([blankRecord], { ...project, dataLicense: 'not-public' }))
+      .not.toContainEqual(expect.objectContaining({ type: 'license' }))
+  })
+
+  it('flags partially configured public licenses for Camtrap DP', () => {
+    const blankRecord: ImageRecord = {
+      ...record,
+      annotation: {
+        verified: true,
+        isFalseTrigger: true,
+        category: 'false-trigger',
+        annotatedBy: 'Reviewer',
+        annotatedAt: '2025-07-12T08:00:00Z',
+      },
+      status: 'reviewed',
+    }
+
+    expect(findQualityIssues([blankRecord], { ...project, dataLicense: 'CC-BY-4.0' }))
+      .toContainEqual(expect.objectContaining({ title: 'Camtrap DP 许可范围不完整', type: 'license' }))
+  })
+
   it('accepts valid coordinates and timezone-qualified capture/deployment times', () => {
     const completeProject: Project = {
       ...project,
       timezoneOffset: 'Z',
+      dataLicense: 'CC-BY-4.0',
+      mediaLicense: 'CC0-1.0',
       sites: [{
         siteId: 'S1',
         siteName: 'Site 1',

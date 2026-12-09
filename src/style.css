@@ -529,10 +529,11 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
 .modal-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
 .modal-field > span { color: #657369; font-size: 11px; font-weight: 600; }
 .modal-field > span i { color: #bc795d; font-style: normal; }
-.modal-field input, .modal-field textarea { width: 100%; padding: 9px 10px; border: 1px solid #e6ebe4; border-radius: 6px; background: #fcfdfb; color: #546258; font-size: 11px; }
+.modal-field input, .modal-field textarea, .modal-field select { width: 100%; padding: 9px 10px; border: 1px solid #e6ebe4; border-radius: 6px; background: #fcfdfb; color: #546258; font-size: 11px; }
 .modal-field textarea { resize: vertical; }
 .modal-field input::placeholder, .modal-field textarea::placeholder { color: #aeb7af; }
 .modal-field-row { display: grid; grid-template-columns: 1fr 100px; gap: 10px; }
+.modal-field-row.license-field-row { grid-template-columns: 1fr 1fr; }
 .site-import-row { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #e9ede7; border-radius: 7px; }
 .site-import-row > div { min-width: 0; flex: 1; }
 .site-import-row b, .site-import-row small { display: block; }
@@ -619,6 +620,7 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
   .stat-card { min-height: 101px; padding: 12px; }
   .project-meta-strip { flex-wrap: wrap; gap: 13px 22px; }
   .project-meta-strip .danger-text { margin-left: 0; }
+  .modal-field-row.license-field-row { grid-template-columns: 1fr; }
   .review-view { min-height: calc(100vh - 56px); padding: 19px 10px 0; }
   .review-topline { flex-direction: row; align-items: center; }
   .review-heading { align-items: flex-start; flex-direction: column; gap: 8px; }

@@ -90,6 +90,8 @@ export function useProjectActions({
       sites: projectForm.sites,
       timezoneOffset: projectForm.timezoneOffset || undefined,
       samplingDesign: projectForm.samplingDesign,
+      dataLicense: projectForm.dataLicense || undefined,
+      mediaLicense: projectForm.mediaLicense || undefined,
     }
     if (!await persistProject(project)) return
     projects.value = [project, ...projects.value]
@@ -101,6 +103,8 @@ export function useProjectActions({
     projectForm.sites = []
     projectForm.timezoneOffset = ''
     projectForm.samplingDesign = 'opportunistic'
+    projectForm.dataLicense = ''
+    projectForm.mediaLicense = ''
     showProjectForm.value = false
     await openProject(project)
     notify(window.wildSiftDesktop

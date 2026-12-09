@@ -1,4 +1,5 @@
 import type { Annotation, Detection, DetectionAnnotation, ImageRecord, Project, Site } from './types'
+import { DATA_LICENSE_OPTIONS } from './dataLicense'
 
 export interface ProjectBackup {
   project: Project
@@ -59,6 +60,10 @@ function isSamplingDesign(value: unknown): value is NonNullable<Project['samplin
   return typeof value === 'string' && samplingDesigns.some((samplingDesign) => samplingDesign === value)
 }
 
+function isDataLicense(value: unknown): value is NonNullable<Project['dataLicense']> {
+  return DATA_LICENSE_OPTIONS.some((option) => option.value === value)
+}
+
 function isNormalizedBoundingBox(value: unknown): value is Detection['bbox'] {
   if (!Array.isArray(value) || value.length !== 4) return false
   const [xmin, ymin, xmax, ymax] = value
@@ -115,6 +120,8 @@ function isProject(value: unknown): value is Project {
     && value.sites.every(isSite)
     && isOptionalString(value.timezoneOffset)
     && (value.samplingDesign === undefined || isSamplingDesign(value.samplingDesign))
+    && (value.dataLicense === undefined || isDataLicense(value.dataLicense))
+    && (value.mediaLicense === undefined || isDataLicense(value.mediaLicense))
 }
 
 function isDetection(value: unknown): value is Detection {

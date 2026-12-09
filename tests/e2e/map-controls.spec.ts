@@ -48,6 +48,11 @@ test('creates a project and exercises the map control toolbar', async ({ page })
   await page.locator('.project-modal button[type="submit"]').click()
   await expect(page.getByRole('heading', { name: 'E2E Survey' })).toBeVisible()
 
+  await page.getByRole('button', { name: '项目导出设置' }).click()
+  await page.getByLabel('数据许可证').selectOption('not-public')
+  await page.locator('.timezone-settings-modal button[type="submit"]').click()
+  await expect(page.locator('.project-meta-strip')).toContainText('不公开')
+
   await page.getByRole('button', { name: '位点地图' }).click()
   const toolbar = page.getByRole('toolbar', { name: '地图控制' })
   const controls = toolbar.getByRole('button')
@@ -74,6 +79,8 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
   await page.goto('/')
   await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
   await page.getByLabel('项目名称').fill('Export validation')
+  await page.getByLabel('数据许可证').selectOption('CC-BY-4.0')
+  await page.getByLabel('影像许可证').selectOption('CC0-1.0')
   await page.locator('.project-modal select').first().selectOption('Z')
   await page.locator('.project-modal input[type="file"]').setInputFiles({
     name: 'sites.csv',
@@ -91,6 +98,7 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
   const imagePath = resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg')
   await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
   await expect(page.locator('.review-view .heading-count')).toHaveText('1')
+  await page.locator('.review-image-open').first().click()
   expect(await page.locator('#taxon-name').getAttribute('list')).toBeNull()
   await page.locator('#taxon-name').fill('圆鼻巨蜥')
   await page.locator('#site-select').selectOption('S1')
@@ -112,6 +120,8 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
   )
   const backup = JSON.parse(backupBytes.toString('utf8'))
   expect(backup.images).toHaveLength(1)
+  expect(backup.project.dataLicense).toBe('CC-BY-4.0')
+  expect(backup.project.mediaLicense).toBe('CC0-1.0')
   expect(backup.images[0]).not.toHaveProperty('localFilePath')
 
   await page.getByRole('button', { name: '影像审核' }).click()
@@ -128,7 +138,7 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
     buffer: backupBytes,
   })
   await expect(page.getByRole('status')).toContainText('项目备份已恢复')
-  await expect(page.locator('.stats-grid article').first().locator('b')).toHaveText('1')
+  await expect(page.locator('.stats-grid .stat-card').first().locator('b')).toHaveText('1')
 
   await page.getByRole('button', { name: '数据导出' }).click()
   const camtrapPath = join(exportDirectory, 'camtrap-dp.zip')
@@ -140,6 +150,20 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
   const camtrapArchive = await JSZip.loadAsync(camtrapBytes)
   const dataPackage = JSON.parse(await readZipEntry(camtrapArchive, 'datapackage.json'))
   expect(dataPackage.profile).toContain('/1.0.2/camtrap-dp-profile.json')
+  expect(dataPackage.licenses).toEqual([
+    {
+      name: 'CC-BY-4.0',
+      path: 'https://creativecommons.org/licenses/by/4.0/',
+      title: 'Creative Commons Attribution 4.0 International',
+      scope: 'data',
+    },
+    {
+      name: 'CC0-1.0',
+      path: 'https://creativecommons.org/publicdomain/zero/1.0/',
+      title: 'CC0 1.0 Universal',
+      scope: 'media',
+    },
+  ])
   expect(dataPackage.taxonomic).toEqual([{ scientificName: 'Lynx rufus', kingdom: 'Animalia' }])
   expect(dataPackage.resources.map((resource: { path: string }) => resource.path)).toEqual([
     'deployments.csv',
@@ -166,10 +190,15 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
   expect(occurrenceRows).toHaveLength(2)
   const occurrenceColumns = occurrenceRows[0]
   const occurrence = occurrenceRows[1]
-  expect(occurrence[occurrenceColumns.indexOf('basisOfRecord')]).toBe('HumanObservation')
-  expect(occurrence[occurrenceColumns.indexOf('license')]).toBe('')
+  expect(occurrence[occurrenceColumns.indexOf('basisOfRecord')]).toBe('MachineObservation')
+  expect(occurrence[occurrenceColumns.indexOf('license')]).toBe('https://creativecommons.org/licenses/by/4.0/')
   const multimediaRows = parseTsvRows(await readZipEntry(dwcaArchive, 'multimedia.txt'))
   expect(multimediaRows[1][0]).toBe(occurrence[occurrenceColumns.indexOf('occurrenceID')])
+  expect(multimediaRows[1][multimediaRows[0].indexOf('license')])
+    .toBe('https://creativecommons.org/publicdomain/zero/1.0/')
+  const measurementRows = parseTsvRows(await readZipEntry(dwcaArchive, 'measurementOrFact.txt'))
+  expect(measurementRows).toHaveLength(1)
+  expect(metaXml).toContain('rowType="http://rs.tdwg.org/dwc/terms/MeasurementOrFact"')
 
   const workbookPath = join(exportDirectory, 'workbook.xlsx')
   const workbookBytes = await saveDownload(

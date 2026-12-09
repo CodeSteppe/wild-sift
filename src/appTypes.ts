@@ -13,4 +13,6 @@ export interface ProjectFormState {
   sites: Project['sites']
   timezoneOffset: string
   samplingDesign: NonNullable<Project['samplingDesign']>
+  dataLicense: Project['dataLicense'] | ''
+  mediaLicense: Project['mediaLicense'] | ''
 }

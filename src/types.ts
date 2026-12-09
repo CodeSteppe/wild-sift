@@ -1,3 +1,5 @@
+import type { DataLicense } from './dataLicense'
+
 export type DetectionCategory = 'animal' | 'person' | 'vehicle'
 export type AnnotationCategory = DetectionCategory | 'false-trigger'
 
@@ -69,6 +71,8 @@ export interface Project {
   sites: Site[]
   timezoneOffset?: string
   samplingDesign?: 'simpleRandom' | 'systematicRandom' | 'clusteredRandom' | 'experimental' | 'targeted' | 'opportunistic'
+  dataLicense?: DataLicense
+  mediaLicense?: DataLicense
 }
 
 export interface ImageRecord {
