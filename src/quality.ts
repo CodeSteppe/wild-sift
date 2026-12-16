@@ -107,6 +107,9 @@ export function findQualityIssues(
               ? [{ annotation: detection.annotation, detectionIndex }]
               : [],
           )),
+      ...(record.annotation?.verified && record.annotation.isFalseTrigger
+        ? []
+        : (record.manualObservations ?? []).map((annotation) => ({ annotation, detectionIndex: undefined }))),
     ]
     for (const { annotation, detectionIndex } of reviewedAnnotations) {
       if (annotation.category !== 'animal' || annotation.scientificName) continue

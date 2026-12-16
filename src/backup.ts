@@ -1,4 +1,4 @@
-import type { Annotation, Detection, DetectionAnnotation, ImageRecord, Project, Site } from './types'
+import type { Annotation, CustomTaxon, Detection, DetectionAnnotation, ImageRecord, ManualObservation, Project, Site } from './types'
 import { DATA_LICENSE_OPTIONS } from './dataLicense'
 
 export interface ProjectBackup {
@@ -106,6 +106,22 @@ function isSpeciesPrediction(value: unknown): boolean {
     && isString(value.source)
 }
 
+function isCustomTaxon(value: unknown): value is CustomTaxon {
+  return isObjectRecord(value)
+    && isString(value.id) && Boolean(value.id)
+    && isTaxonomyPath(value.ranks, true)
+    && isString(value.taxonName)
+    && isString(value.scientificName)
+    && Boolean(value.taxonName.trim() || value.scientificName.trim())
+}
+
+function isTaxonomyPath(value: unknown, allowEmpty = false): value is [string, string, string, string] {
+  return Array.isArray(value) && value.length === 4 && value.every(isString)
+    && (allowEmpty || value.some((rank) => Boolean(rank.trim())))
+    && value.every((rank) => rank === rank.trim())
+    && value.every((rank, index) => !rank || index === 0 || Boolean(value[index - 1]))
+}
+
 function isProject(value: unknown): value is Project {
   if (!isObjectRecord(value)) return false
   return isString(value.id)
@@ -122,6 +138,11 @@ function isProject(value: unknown): value is Project {
     && (value.samplingDesign === undefined || isSamplingDesign(value.samplingDesign))
     && (value.dataLicense === undefined || isDataLicense(value.dataLicense))
     && (value.mediaLicense === undefined || isDataLicense(value.mediaLicense))
+    && (value.customTaxa === undefined || (Array.isArray(value.customTaxa)
+      && value.customTaxa.every(isCustomTaxon)
+      && new Set(value.customTaxa.map((taxon: CustomTaxon) => taxon.id)).size === value.customTaxa.length))
+    && (value.customTaxonomyPaths === undefined || (Array.isArray(value.customTaxonomyPaths)
+      && value.customTaxonomyPaths.every((path) => isTaxonomyPath(path))))
 }
 
 function isDetection(value: unknown): value is Detection {
@@ -182,6 +203,13 @@ function isDetectionAnnotation(value: unknown): value is DetectionAnnotation {
     && isString(value.annotatedAt)
 }
 
+function isManualObservation(value: unknown): value is ManualObservation {
+  return isDetectionAnnotation(value) && isObjectRecord(value)
+    && isString(value.id) && Boolean(value.id)
+    && value.verified && value.category === 'animal'
+    && Boolean(value.taxonName?.trim() || value.scientificName?.trim() || value.englishName?.trim())
+}
+
 function isImageRecord(value: unknown, projectId: string): value is ImageRecord {
   if (!isObjectRecord(value)) return false
   const annotation = value.annotation
@@ -198,6 +226,9 @@ function isImageRecord(value: unknown, projectId: string): value is ImageRecord 
     && Array.isArray(value.detections)
     && value.detections.every(isDetection)
     && (annotation === null || isAnnotation(annotation))
+    && (value.manualObservations === undefined || (Array.isArray(value.manualObservations)
+      && value.manualObservations.every(isManualObservation)
+      && new Set(value.manualObservations.map((observation: ManualObservation) => observation.id)).size === value.manualObservations.length))
     && (value.status === 'unprocessed' || value.status === 'detected' || value.status === 'reviewed')
     && isString(value.importedAt)
 }

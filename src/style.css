@@ -311,6 +311,17 @@ kbd { min-width: 22px; display: inline-block; padding: 3px 5px; border: 1px soli
 .form-section input::placeholder, .form-section textarea::placeholder { color: #b3bbb4; }
 .form-section textarea { min-height: 57px; resize: vertical; }
 .species-section > .field-label:not(:first-child) { margin-top: 8px; }
+.species-picker, .manual-observations details { margin: 8px 0; }
+.species-picker summary, .manual-observations summary { cursor: pointer; font-weight: 600; }
+.species-picker input, .manual-observations input, .manual-observations textarea { margin-top: 6px; width: 100%; }
+.taxonomy-field { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.taxonomy-field span { flex: 0 0 2em; }
+.taxonomy-field select { min-width: 0; flex: 1; }
+.taxonomy-results { max-height: 180px; overflow: auto; margin: 6px 0; }
+.taxonomy-result, .taxonomy-action { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+.taxonomy-result > :first-child { min-width: 0; flex: 1; text-align: left; overflow-wrap: anywhere; }
+.taxonomy-result button, .taxonomy-action button { flex-shrink: 0; cursor: pointer; }
+.taxonomy-action input { min-width: 0; flex: 1; }
 .form-section .field-secondary { background: #fbfcfa; }
 .metadata-edit { display: grid; grid-template-columns: .8fr 1.2fr; gap: 6px; }
 .field-pair { display: grid; grid-template-columns: .7fr 1.3fr; gap: 7px; margin-top: 7px; }

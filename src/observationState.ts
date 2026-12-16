@@ -6,6 +6,7 @@ export interface ImageObservation {
   annotation: ObservationAnnotation
   detection?: Detection
   detectionIndex?: number
+  manualObservationId?: string
 }
 
 export function isImageReviewed(image: ImageRecord): boolean {
@@ -27,16 +28,19 @@ export function getImageObservations(image: ImageRecord): ImageObservation[] {
     return [{ annotation: image.annotation }]
   }
   const hasDetectionAnnotations = image.detections.some((detection) => detection.annotation?.verified)
+  const manual = (image.manualObservations ?? [])
+    .filter((annotation) => annotation.verified)
+    .map((annotation) => ({ annotation, manualObservationId: annotation.id }))
   if (!hasDetectionAnnotations && image.annotation?.verified) {
-    return [{ annotation: image.annotation }]
+    return [{ annotation: image.annotation }, ...manual]
   }
   if (!image.detections.length) {
-    return image.annotation?.verified ? [{ annotation: image.annotation }] : []
+    return [...(image.annotation?.verified ? [{ annotation: image.annotation }] : []), ...manual]
   }
-  return image.detections.flatMap((detection, detectionIndex) => {
+  return [...image.detections.flatMap((detection, detectionIndex) => {
     const annotation = isDetectionReviewed(image, detection)
       ? detection.annotation?.verified ? detection.annotation : image.annotation
       : undefined
     return annotation ? [{ annotation, detection, detectionIndex }] : []
-  })
+  }), ...manual]
 }

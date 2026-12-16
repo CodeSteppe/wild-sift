@@ -71,7 +71,7 @@ npm test
 4. 可启动本机 SpeciesNet 服务检测动物、人员和车辆，并为动物提供物种分类建议。综合置信度达到阈值时，模型结果会自动填入未保存草稿；仍需人工核验并点击保存，才会成为已审核标注。
 5. 检查质控提示，导出 Camtrap DP、DwC-A、Excel 台账或项目备份。Camtrap DP 会将整张影像假触发记录为 `blank`，单框误检从观察表排除；DwC-A 仅导出动物 Occurrence；Excel 台账保留已复核的误检标记。原始影像不会被导出。
 
-Camtrap DP 按真实检测框生成独立的 `observations` 行，各行可共用同一个 `mediaID`，并分别记录物种、数量和边界框；单框误检不会导出为观察，整张影像假触发则导出为 `observationType=blank`。DwC-A 将每个已确认动物观察导出为 `MachineObservation` Occurrence，并由 Multimedia 扩展关联影像；`measurementOrFact` 扩展保存归一化边界框及可用的 MegaDetector / SpeciesNet 置信度。历史项目中只有影像级标注的记录继续按原标注导出。
+Camtrap DP 按真实检测框生成独立的 `observations` 行，各行可共用同一个 `mediaID`，并分别记录物种、数量和边界框；手动补充的物种也单独成行，但不填写边界框或模型置信度。单框误检不会导出为观察，整张影像假触发则导出为 `observationType=blank`。DwC-A 将每个已确认动物观察导出为 `MachineObservation` Occurrence，并由 Multimedia 扩展关联影像；`measurementOrFact` 扩展保存归一化边界框及可用的 MegaDetector / SpeciesNet 置信度。历史项目中只有影像级标注的记录继续按原标注导出。
 
 Camtrap DP 1.0.2 要求布设、媒体及观察表包含若干必填字段。若缺少位点、布设起止时间、有效拍摄时间/时区或媒体路径，导出页会显示警告，但仍允许生成文件；此类数据包可能无法通过官方校验器。项目创建后，可在项目导出设置中修改相机时区，以及分别设置数据和影像许可证。DwC-A 会把数据许可证写入 Occurrence、影像许可证写入 Multimedia；Camtrap DP 仅在两项均为公开许可证时写入对应许可范围。质控中的时区或许可证问题会直接打开设置，项目级位点/布设问题会跳转至对应位点地图，影像级问题会打开对应影像。
 
@@ -91,6 +91,8 @@ python3 scripts/build_species_name_catalog.py --species-csv /tmp/species.csv.gz 
 ```
 
 词库生成脚本校验 Tropicals 快照 SHA-256，并合并 `src/data/species-name-supplement.json` 中有来源记录的补充名。默认生成要求完整覆盖当前 SpeciesNet 分类表；仅在补充数据尚未齐备时使用 `--allow-incomplete`。升级数据集或 SpeciesNet 版本时，应复核各来源授权、版本、校验和及分类表路径，再重新生成词库。
+
+纲、目、科、属选择器使用随应用提供的 `src/data/species-taxonomy.json`，由 SpeciesNet v4.0.3a 分类表和中文名录生成。安装相应模型并重新生成中文名录后，可运行 `node scripts/build-taxonomy.mjs` 更新分类数据。
 
 判定为动物时，审核区使用 SpeciesNet 综合置信度阈值控制综合建议和检测框显示。如果综合分类回退到属或科等较高层级，也会显示分类器的原始细粒度物种候选；候选分数未经层级合并，不能与综合置信度直接比较，只供人工核验和选择。包含此类候选的检测会保留以供审核，但不会自动变成已确认标注。判定为人员、车辆等时，仍保留检测框，并在框上显示 MegaDetector 的检测置信度；此时不显示 SpeciesNet 物种建议或阈值。
 

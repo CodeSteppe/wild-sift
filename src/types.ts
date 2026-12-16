@@ -24,6 +24,17 @@ export interface DetectionAnnotation {
   annotatedAt: string
 }
 
+export interface ManualObservation extends DetectionAnnotation {
+  id: string
+}
+
+export interface CustomTaxon {
+  id: string
+  ranks: [string, string, string, string]
+  taxonName: string
+  scientificName: string
+}
+
 export interface Detection {
   id?: string
   bbox: [number, number, number, number]
@@ -73,6 +84,8 @@ export interface Project {
   samplingDesign?: 'simpleRandom' | 'systematicRandom' | 'clusteredRandom' | 'experimental' | 'targeted' | 'opportunistic'
   dataLicense?: DataLicense
   mediaLicense?: DataLicense
+  customTaxa?: CustomTaxon[]
+  customTaxonomyPaths?: [string, string, string, string][]
 }
 
 export interface ImageRecord {
@@ -87,6 +100,7 @@ export interface ImageRecord {
   siteId?: string
   detections: Detection[]
   annotation: Annotation | null
+  manualObservations?: ManualObservation[]
   status: 'unprocessed' | 'detected' | 'reviewed'
   importedAt: string
 }

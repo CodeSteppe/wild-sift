@@ -168,6 +168,10 @@ A recommended review sequence:
 
 If an image has multiple detection boxes, select each target in the **“检测目标” (Detection targets)** list and annotate it separately. Use **“当前目标误检” (Current target is a false positive)** for an individual incorrect box; this does not affect real targets in the same image. Use **“整张影像假触发” (Whole image is a false trigger)** only when there are no real targets anywhere in the image. Drafts are preserved when switching targets. Saving can submit completed annotations while unfinished targets remain pending review.
 
+For missed animals or images without detection boxes, first complete and save the image review, then add, edit, or delete entries under **“补充物种” (Additional species)**. Save each entry separately. These observations have no bounding box or model confidence. Unsaved additional-species drafts are discarded when changing images; marking the whole image blank or clearing annotations removes the saved entries. Backups and exports include them once the image review is complete.
+
+Use **“从分类名录选择 / 自建” (Choose from taxonomy / customize)** to browse by class, order, family, and genus or search names. The built-in hierarchy is limited to the SpeciesNet model's taxa and uses scientific names for ranks; verify identifications independently. You can add project-specific categories and species or delete custom entries without changing existing annotations. Custom entries are included in project backups.
+
 Camera, time, and site metadata are shared by all targets in an image. Select **“返回照片墙” (Back to image wall)** to return to the list.
 
 Keyboard shortcuts work in the review area when an input field is not being edited:

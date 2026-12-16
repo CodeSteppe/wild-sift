@@ -51,6 +51,27 @@ const image: ImageRecord = {
 }
 
 describe('project backup schema', () => {
+  it('round-trips custom taxonomy and manually added observations', () => {
+    const customProject: Project = {
+      ...project,
+      customTaxonomyPaths: [['自定义纲', '自定义目', '', '']],
+      customTaxa: [{ id: 'taxon-1', ranks: ['自定义纲', '自定义目', '', ''], taxonName: '测试物种', scientificName: 'Testus example' }],
+    }
+    const customImage: ImageRecord = {
+      ...image,
+      manualObservations: [{ id: 'manual-1', verified: true, category: 'animal', taxonName: '测试物种', scientificName: 'Testus example', annotatedBy: 'Reviewer', annotatedAt: '2025-07-12T08:00:00Z' }],
+    }
+    const restored = parseProjectBackup(JSON.stringify(createProjectBackup(customProject, [customImage])))
+    expect(restored.project.customTaxa).toEqual(customProject.customTaxa)
+    expect(restored.project.customTaxonomyPaths).toEqual(customProject.customTaxonomyPaths)
+    expect(restored.images[0]?.manualObservations).toEqual(customImage.manualObservations)
+  })
+
+  it('rejects invalid manual observations rather than restoring them as reviewed data', () => {
+    const backup = createProjectBackup(project, [image])
+    const invalid = { ...backup, images: [{ ...backup.images[0], manualObservations: [{ id: 'x', verified: true, category: 'animal', count: 0 }] }] }
+    expect(() => parseProjectBackup(JSON.stringify(invalid))).toThrow('备份影像记录无效')
+  })
   it('round-trips valid data without local filesystem paths', () => {
     const backup = createProjectBackup(project, [image])
     const expectedImage = { ...image }

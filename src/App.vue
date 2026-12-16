@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { saveImages, saveProject } from './db'
+import { saveImages, saveProject, updateImageRecord } from './db'
 import { DATA_LICENSE_OPTIONS } from './dataLicense'
 import { messageOf } from './errorMessage'
 import { isValidTimezoneOffset } from './parsing'
@@ -10,8 +10,10 @@ import { isImageReviewed } from './observationState'
 import { DEFAULT_MAP_MAX_ZOOM, useOfflineMap } from './composables/useOfflineMap'
 import { useProjectActions } from './composables/useProjectActions'
 import { useReviewWorkspace } from './composables/useReviewWorkspace'
+import SpeciesPicker from './components/SpeciesPicker.vue'
+import ManualObservations from './components/ManualObservations.vue'
 import type { ProjectFormState, ProjectStats, WorkspaceView } from './appTypes'
-import type { ImageRecord, Project, Site } from './types'
+import type { ImageRecord, ManualObservation, Project, Site } from './types'
 
 const projects = ref<Project[]>([])
 const currentProject = ref<Project | null>(null)
@@ -77,6 +79,38 @@ async function persistImages(images: ImageRecord[]): Promise<boolean> {
     return true
   } catch (error) {
     showError(`本地影像元数据保存失败：${messageOf(error)}`)
+    return false
+  }
+}
+
+function updateProjectFromTaxonomy(project: Project): void {
+  if (currentProject.value?.id === project.id) currentProject.value = project
+  projects.value = projects.value.map((item) => item.id === project.id ? project : item)
+}
+
+async function saveManualObservation(recordId: string, observation: ManualObservation | null, id: string, editing: boolean): Promise<boolean> {
+  try {
+    const updated = await updateImageRecord(recordId, (record) => {
+      if (!isImageReviewed(record) || record.annotation?.isFalseTrigger) {
+        throw new Error('请先保存非假触发的完整影像审核结果。')
+      }
+      const existing = record.manualObservations ?? []
+      if (editing && !existing.some((item) => item.id === id)) throw new Error('补充记录不存在。')
+      if (!editing && existing.some((item) => item.id === id)) throw new Error('补充记录编号重复。')
+      return {
+        ...record,
+        manualObservations: observation
+          ? [...existing.filter((item) => item.id !== id), observation]
+          : existing.filter((item) => item.id !== id),
+      }
+    })
+    if (!updated) throw new Error('影像记录不存在。')
+    const current = records.value.find((record) => record.id === recordId)
+    if (current) current.manualObservations = updated.manualObservations
+    notify(observation ? '补充物种已保存。' : '补充物种已删除。')
+    return true
+  } catch (error) {
+    showError(`保存补充物种失败：${messageOf(error)}`)
     return false
   }
 }
@@ -814,6 +848,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                   </small>
                 </div>
                 <div v-if="form.category === 'animal'" class="form-section species-section">
+                  <SpeciesPicker :project="currentProject" :persist="persistProject" @updated="updateProjectFromTaxonomy" @select="Object.assign(form, $event)" />
                   <label class="field-label" for="taxon-name">中文俗名 <span>可选</span></label>
                   <input id="taxon-name" v-model="form.taxonName" type="text" placeholder="输入中文名" />
                   <label class="field-label" for="english-name">英文俗名 <span>可选</span></label>
@@ -822,6 +857,7 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                   <input id="scientific-name" v-model="form.scientificName" class="field-secondary" placeholder="如 Didelphis virginiana" />
                   <div class="field-pair"><label><span>数量</span><input v-model.number="form.count" type="number" min="1" step="1" /></label><label><span>个体标记</span><input v-model="form.individualId" placeholder="如 豹猫 #01" /></label></div>
                 </div>
+                <ManualObservations :record="currentRecord" :project="currentProject" :persist-project="persistProject" :save="saveManualObservation" @project-updated="updateProjectFromTaxonomy" />
                 <div class="form-section"><label class="field-label">相机与时间 <span>可手动修正</span></label><div class="metadata-edit"><input v-model="form.cameraId" aria-label="相机编号" placeholder="相机编号" /><input v-model="form.captureTime" aria-label="拍摄时间" type="datetime-local" step="1" /></div></div>
                 <div class="form-section"><label class="field-label" for="site-select">调查位点 <span>可选</span></label><select id="site-select" v-model="form.siteId"><option value="">选择一个位点</option><option v-for="site in currentProject.sites" :key="site.siteId" :value="site.siteId">{{ site.siteName }} · {{ site.siteId }}</option></select><small v-if="!currentProject.sites.length" class="field-hint">可在项目概览导入位点 CSV 清单。</small></div>
                 <div class="form-section"><label class="field-label" for="notes">行为 / 调查备注 <span>可选</span></label><textarea id="notes" v-model="form.notes" rows="3" placeholder="记录行为、环境或其他观察…"></textarea></div>

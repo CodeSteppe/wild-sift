@@ -25,6 +25,129 @@ function parseTsvRows(content: string): string[][] {
   return withoutBom.split(/\r?\n/).map((row) => row.split('\t'))
 }
 
+test('adds custom taxonomy and independently exports a missed species without a bounding box', async ({ page }, testInfo) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '＋ 新建项目' }).first().click()
+  await page.getByLabel('项目名称').fill('Manual species')
+  await page.locator('.project-modal select').first().selectOption('Z')
+  await page.locator('.project-modal input[type="file"]').setInputFiles({
+    name: 'sites.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('siteId,siteName,lon,lat,deploymentStart,deploymentEnd\nS1,Test site,104.1,30.7,2025-01-01T00:00:00Z,2025-12-31T23:59:59Z'),
+  })
+  await page.locator('.project-modal button[type="submit"]').click()
+  await page.getByRole('button', { name: '影像审核' }).click()
+  await page.locator('.review-view input[type="file"]').first().setInputFiles(
+    resolve('test-data/camera-traps/58ef6ec8-23d2-11e8-a6a3-ec086b02610b.jpg'),
+  )
+  await page.locator('.review-image-open').first().click()
+
+  const picker = page.locator('.species-section .species-picker')
+  await picker.locator('summary').first().click()
+  await picker.locator('.taxonomy-field select').nth(0).selectOption('mammalia')
+  await picker.locator('.taxonomy-field select').nth(1).selectOption('carnivora')
+  await picker.locator('.taxonomy-field select').nth(2).selectOption('felidae')
+  await picker.locator('.taxonomy-field select').nth(3).selectOption('panthera')
+  await picker.getByLabel('搜索名录物种').fill('Panthera uncia')
+  await picker.locator('.taxonomy-results button').first().click()
+  await expect(page.locator('#scientific-name')).toHaveValue('Panthera uncia')
+
+  await picker.locator('.taxonomy-field select').nth(0).selectOption('')
+  await picker.getByLabel('搜索名录物种').fill('')
+  await picker.getByText('管理项目分类与物种').click()
+  await picker.getByPlaceholder('新建纲名称').fill('自定义纲')
+  await picker.getByRole('button', { name: '添加分类' }).click()
+  await picker.getByPlaceholder('新建目名称').fill('自定义目')
+  await picker.getByRole('button', { name: '添加分类' }).click()
+  await picker.getByLabel('自建物种中文名').fill('测试物种')
+  await picker.getByLabel('自建物种学名').fill('Testus example')
+  await picker.getByRole('button', { name: '添加到当前分类' }).click()
+  await picker.locator('.taxonomy-results').getByRole('button', { name: /^测试物种/ }).click()
+  await expect(page.locator('#scientific-name')).toHaveValue('Testus example')
+  await page.locator('#site-select').selectOption('S1')
+  await page.getByLabel('拍摄时间').fill('2025-04-09T08:30:00')
+  await page.getByRole('button', { name: /^保存 S/ }).click()
+  await expect(page.locator('.annotation-panel-header .record-status')).toContainText('已审核')
+
+  const manual = page.locator('.manual-observations')
+  await page.locator('#notes').fill('未保存草稿')
+  await manual.getByText('添加补充物种', { exact: true }).click()
+  await manual.getByLabel('补充物种中文名').fill('野猪')
+  await manual.getByLabel('补充物种学名').fill('Sus scrofa')
+  await manual.getByLabel('补充物种数量').fill('2')
+  await manual.getByRole('button', { name: '保存补充物种' }).click()
+  await expect(manual).toContainText('野猪 · 2')
+  await expect(page.locator('#notes')).toHaveValue('未保存草稿')
+  await manual.getByRole('button', { name: '编辑' }).click()
+  await manual.getByLabel('补充物种数量').fill('')
+  await manual.getByLabel('补充物种个体标记').fill('P01')
+  await manual.getByRole('button', { name: '保存补充修改' }).click()
+  await expect(manual).toContainText('数量未填写')
+  await manual.getByRole('button', { name: '编辑' }).click()
+  await expect(manual.getByLabel('补充物种数量')).toHaveValue('')
+  await manual.getByLabel('补充物种数量').fill('3')
+  await manual.getByRole('button', { name: '保存补充修改' }).click()
+  await expect(manual).toContainText('野猪 · 3')
+  await page.getByRole('button', { name: /^保存 S/ }).click()
+
+  await page.route('http://127.0.0.1:8000/api/detect', async (route) => {
+    const headers = {
+      'Access-Control-Allow-Origin': 'http://127.0.0.1:4173',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type',
+      'Access-Control-Allow-Private-Network': 'true',
+    }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers })
+    return route.fulfill({ status: 200, headers, json: {
+      detections: [{ bbox: [0.1, 0.1, 0.6, 0.6], category: 'animal', speciesNetConfidence: 0.9 }],
+    } })
+  })
+  await page.locator('.detection-head button').click()
+  await expect(page.locator('.stage-counter')).toHaveText('1 个检测目标')
+  await expect(manual).toContainText('野猪 · 3')
+
+  await page.getByRole('button', { name: '数据导出' }).click()
+  const backup = JSON.parse((await saveDownload(page, () => page.locator('.backup-card button').click(), testInfo.outputPath('manual-backup.json'))).toString('utf8'))
+  expect(backup.project.customTaxonomyPaths).toEqual([['自定义纲', '', '', ''], ['自定义纲', '自定义目', '', '']])
+  expect(backup.project.customTaxa[0].scientificName).toBe('Testus example')
+  expect(backup.images[0].manualObservations[0].count).toBe(3)
+  expect(backup.images[0].manualObservations[0].individualId).toBe('P01')
+
+  const camtrap = await JSZip.loadAsync(await saveDownload(page, () => page.locator('.export-featured button').click(), testInfo.outputPath('manual-camtrap.zip')))
+  const rows = (await readZipEntry(camtrap, 'observations.csv')).trimEnd().split(/\r?\n/).map(parseCsvRow)
+  expect(rows).toHaveLength(3)
+  expect(rows.slice(1).map((row) => row[rows[0]!.indexOf('scientificName')])).toEqual(['Testus example', 'Sus scrofa'])
+  expect(rows[1]![rows[0]!.indexOf('bboxX')]).toBe('0.1')
+  expect(rows[2]![rows[0]!.indexOf('bboxX')]).toBe('')
+  expect(new Set(rows.slice(1).map((row) => row[rows[0]!.indexOf('observationID')])).size).toBe(2)
+
+  const dwca = await JSZip.loadAsync(await saveDownload(page, () => page.getByRole('button', { name: /导出 DwC-A/ }).click(), testInfo.outputPath('manual-dwca.zip')))
+  const occurrences = parseTsvRows(await readZipEntry(dwca, 'occurrence.txt'))
+  expect(occurrences).toHaveLength(3)
+  expect(new Set(occurrences.slice(1).map((row) => row[occurrences[0]!.indexOf('occurrenceID')])).size).toBe(2)
+  const workbook = await JSZip.loadAsync(await saveDownload(page, () => page.getByRole('button', { name: /导出台账/ }).click(), testInfo.outputPath('manual-workbook.xlsx')))
+  const worksheet = await readZipEntry(workbook, 'xl/worksheets/sheet1.xml')
+  expect(worksheet).toContain('Testus example')
+  expect(worksheet).toContain('Sus scrofa')
+
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '打开 Manual species' }).click()
+  await page.getByRole('button', { name: '影像审核' }).click()
+  await page.locator('.review-image-open').first().click()
+  await expect(page.locator('.manual-observations')).toContainText('野猪 · 3')
+  await page.locator('.species-section .species-picker summary').first().click()
+  await page.locator('.species-section .species-picker').getByLabel('搜索名录物种').fill('Testus example')
+  await expect(page.locator('.species-section .species-picker .taxonomy-results')).toContainText('测试物种')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.getByRole('button', { name: '将整张影像标记为假触发' }).click()
+  await expect(page.locator('.manual-observations')).toContainText('野猪 · 3')
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: '将整张影像标记为假触发' }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: /^保存 S/ }).click()
+  await expect(page.locator('.manual-observations')).not.toContainText('野猪')
+})
+
 test('annotates multiple detections independently and exports one observation per target', async ({ page }, testInfo) => {
   const origin = 'http://127.0.0.1:4173'
   const headers = {

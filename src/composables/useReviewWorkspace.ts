@@ -138,6 +138,7 @@ export function useReviewWorkspace({
   const speciesOptions = computed(() => [...new Set(records.value.flatMap((record) => [
     record.annotation?.taxonName,
     ...record.detections.map((detection) => detection.annotation?.taxonName),
+    ...(record.manualObservations ?? []).map((item) => item.taxonName),
   ]).filter(Boolean))].sort() as string[])
   const searchText = computed(() => query.value.trim().toLowerCase())
   function detectionKey(record: ImageRecord, detection: Detection, index: number): string {
@@ -169,6 +170,7 @@ export function useReviewWorkspace({
     const annotatedSpecies = [
       record.annotation?.taxonName,
       ...record.detections.map((detection) => detection.annotation?.taxonName),
+      ...(record.manualObservations ?? []).map((item) => item.taxonName),
     ]
     if (speciesFilter.value && !annotatedSpecies.includes(speciesFilter.value)) return false
     if (startDateFilter.value && (record.captureTime || '').slice(0, 10) < startDateFilter.value) return false
@@ -189,6 +191,7 @@ export function useReviewWorkspace({
         detection.annotation?.englishName,
         detection.annotation?.scientificName,
       ]),
+      ...(record.manualObservations ?? []).flatMap((item) => [item.taxonName, item.englishName, item.scientificName]),
       speciesLabels,
     ].filter(Boolean).join(' ').toLowerCase()
     return !searchText.value || searchable.includes(searchText.value)
@@ -430,12 +433,13 @@ export function useReviewWorkspace({
     if (!record) return false
     const detectionIndex = selectedDetectionIndex.value
     const hasPendingTargetWork = hasDetectionDrafts(record)
+      || Boolean(record.manualObservations?.length)
       || record.detections.some((detection) => detection.annotation?.verified)
       || (detectionIndex !== null && hasUnsavedDetectionChanges(record, detectionIndex))
     if (
       record.detections.length > 0
       && hasPendingTargetWork
-      && !window.confirm('标记整张影像为假触发会覆盖并排除本张影像的所有目标标注。是否继续？')
+      && !window.confirm('标记整张影像为假触发会覆盖并排除本张影像的所有目标标注和补充物种。是否继续？')
     ) return false
     if (detectionIndex !== null) storeDetectionDraft(record, detectionIndex)
     storeImageMetadataDraft(record)
@@ -940,6 +944,8 @@ export function useReviewWorkspace({
     const record = currentRecord.value
     if (!record) return
     const detectionIndex = selectedDetectionIndex.value
+    if (detectionIndex === null && form.category === 'false-trigger' && record.manualObservations?.length
+      && !window.confirm('标记整张影像为假触发将删除所有补充物种记录。是否继续？')) return
     const count = typeof form.count === 'number' ? form.count : undefined
     if (
       form.category !== 'false-trigger'
@@ -1029,6 +1035,7 @@ export function useReviewWorkspace({
         ...sharedFields,
         annotation,
         detections,
+        manualObservations: annotation.isFalseTrigger ? [] : latest.manualObservations,
         status: 'reviewed',
       }
     })
@@ -1086,7 +1093,7 @@ export function useReviewWorkspace({
       return
     }
     const targets = selectedReviewRecords.value
-    if (!targets.length || !window.confirm(`将所选 ${targets.length} 张影像标记为假触发并审核？`)) return
+    if (!targets.length || !window.confirm(`将所选 ${targets.length} 张影像标记为假触发并审核？已有目标标注和补充物种将被清除。`)) return
     const timestamp = new Date().toISOString()
     const updated = targets.map((record) => ({
       ...record,
@@ -1098,6 +1105,7 @@ export function useReviewWorkspace({
         annotatedAt: timestamp,
       },
       detections: record.detections.map(({ annotation: _annotation, ...detection }) => detection),
+      manualObservations: [],
       status: 'reviewed' as const,
     }))
     if (!await persistImages(updated)) return
@@ -1115,12 +1123,13 @@ export function useReviewWorkspace({
       return
     }
     const targets = selectedReviewRecords.value.filter((record) =>
-      record.annotation || record.detections.some((detection) => detection.annotation),
+      record.annotation || record.manualObservations?.length || record.detections.some((detection) => detection.annotation),
     )
     if (!targets.length || !window.confirm(`清除所选 ${targets.length} 张影像的标注？此操作无法撤销。`)) return
     const updated = targets.map((record) => ({
       ...record,
       annotation: null,
+      manualObservations: [],
       detections: record.detections.map(({ annotation: _annotation, ...detection }) => detection),
       status: record.detections.length ? 'detected' as const : 'unprocessed' as const,
     }))
@@ -1139,7 +1148,7 @@ export function useReviewWorkspace({
       return
     }
     const targets = selectedReviewRecords.value.filter((record) =>
-      record.annotation || record.detections.some((detection) => detection.annotation),
+      record.annotation || record.manualObservations?.length || record.detections.some((detection) => detection.annotation),
     )
     if (!targets.length) return
     const notes = window.prompt(`为所选 ${targets.length} 张影像设置备注：`, '')
@@ -1152,6 +1161,7 @@ export function useReviewWorkspace({
       detections: record.detections.map((detection) => detection.annotation
         ? { ...detection, annotation: { ...detection.annotation, notes: notes.trim() || undefined } }
         : detection),
+      manualObservations: record.manualObservations?.map((item) => ({ ...item, notes: notes.trim() || undefined })),
     }))
     if (!await persistImages(updated)) return
     records.value = records.value.map((record) => updated.find((item) => item.id === record.id) || record)
@@ -1597,7 +1607,7 @@ export function useReviewWorkspace({
   }
 
   function isEditingTarget(target: EventTarget | null): boolean {
-    return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
+    return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'SUMMARY'].includes(target.tagName))
   }
 
   async function removeImageRecords(imageIds: string[]): Promise<boolean> {

@@ -1,7 +1,7 @@
 import JSZip from 'jszip'
 import { createProjectBackup } from './backup'
 import { DATA_LICENSE_OPTIONS } from './dataLicense'
-import { getImageObservations, isImageReviewed, type ObservationAnnotation } from './observationState'
+import { getImageObservations, isImageReviewed, type ImageObservation, type ObservationAnnotation } from './observationState'
 import { hasTimezoneSuffix, isValidIsoDateTime, isValidTimezoneOffset } from './parsing'
 import type { ImageRecord, Project } from './types'
 
@@ -139,18 +139,18 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
   }))
   const detections = rows.flatMap(({ image, observations }) => {
     const hasDetectionAnnotations = image.detections.some((detection) => detection.annotation?.verified)
-    const camtrapObservations = image.annotation?.verified
+    const camtrapObservations: ImageObservation[] = image.annotation?.verified
       && !image.annotation.isFalseTrigger
       && image.detections.length
       && !hasDetectionAnnotations
-      ? image.detections.map((detection, detectionIndex) => ({
+      ? [...image.detections.map((detection, detectionIndex) => ({
           annotation: image.annotation!,
           detection,
           detectionIndex,
-        }))
+        })), ...observations.filter((observation) => observation.manualObservationId)]
       : observations
     return camtrapObservations.flatMap((observation) => {
-      const { annotation, detection, detectionIndex } = observation
+      const { annotation, detection, detectionIndex, manualObservationId } = observation
       const isBlank = isFalseTrigger(annotation)
       if (isBlank && detection) return []
       const detectionKey = detection?.id || String((detectionIndex ?? 0) + 1)
@@ -162,7 +162,7 @@ export async function exportCamtrap(project: Project, images: ImageRecord[]): Pr
             ? 'vehicle'
             : 'animal'
       return [{
-        observationID: detection
+        observationID: manualObservationId ? `${image.id}-manual-${manualObservationId}` : detection
           ? `${image.id}-${detectionKey}`
           : `${image.id}-image`,
         deploymentID: image.siteId || '',
@@ -261,9 +261,9 @@ export async function exportDwca(project: Project, images: ImageRecord[]): Promi
   const dataLicenseUri = dataLicense?.uri ?? ''
   const mediaLicenseUri = mediaLicense?.uri ?? ''
   const occurrenceEntries = rows.flatMap(({ image, site, observations }) => observations.flatMap((observation) => {
-    const { annotation, detection, detectionIndex } = observation
+    const { annotation, detection, detectionIndex, manualObservationId } = observation
     if (isFalseTrigger(annotation) || annotation.category !== 'animal') return []
-    const occurrenceID = detection
+    const occurrenceID = manualObservationId ? `urn:wild-sift:occurrence:${image.id}:manual:${manualObservationId}` : detection
       ? `urn:wild-sift:occurrence:${image.id}:${detection.id || (detectionIndex ?? 0) + 1}`
       : `urn:uuid:${image.id}`
     return [{
