@@ -99,6 +99,8 @@ test('imports, annotates, replaces from backup, and exports valid data packages'
   await page.locator('.review-view input[type="file"]').first().setInputFiles(imagePath)
   await expect(page.locator('.review-view .heading-count')).toHaveText('1')
   await page.locator('.review-image-open').first().click()
+  await page.locator('.review-metadata > summary').click()
+  await page.locator('.review-extra > summary').click()
   expect(await page.locator('#taxon-name').getAttribute('list')).toBeNull()
   await page.locator('#taxon-name').fill('圆鼻巨蜥')
   await page.locator('#site-select').selectOption('S1')

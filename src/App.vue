@@ -206,6 +206,15 @@ const {
 } = review
 
 const detectorLoading = computed(() => isDesktop.value && detectorStatus.value.state === 'loading')
+const extraAnnotationSummary = computed(() => {
+  const fields = [
+    form.category === 'animal' && form.englishName ? '英文名' : '',
+    form.category === 'animal' && form.individualId ? '个体标记' : '',
+    form.notes ? '备注' : '',
+    form.annotatedBy.trim() && form.annotatedBy.trim() !== '未填写' ? '标注人' : '',
+  ].filter(Boolean)
+  return fields.length ? `已填：${fields.join(' · ')}` : '英文名、个体标记、备注和标注人'
+})
 
 function openProjectExportSettings(): void {
   if (!currentProject.value) return
@@ -848,20 +857,10 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                   </small>
                 </div>
                 <div v-if="form.category === 'animal'" class="form-section species-section">
-                  <SpeciesPicker :project="currentProject" :persist="persistProject" @updated="updateProjectFromTaxonomy" @select="Object.assign(form, $event)" />
-                  <label class="field-label" for="taxon-name">中文俗名 <span>可选</span></label>
+                  <div class="species-section-heading"><label class="field-label" for="taxon-name">物种中文名 <span>可选</span></label><SpeciesPicker :project="currentProject" :persist="persistProject" @updated="updateProjectFromTaxonomy" @select="Object.assign(form, $event)" /></div>
                   <input id="taxon-name" v-model="form.taxonName" type="text" placeholder="输入中文名" />
-                  <label class="field-label" for="english-name">英文俗名 <span>可选</span></label>
-                  <input id="english-name" v-model="form.englishName" placeholder="如 Virginia opossum" />
-                  <label class="field-label" for="scientific-name">学名 <span>可选</span></label>
-                  <input id="scientific-name" v-model="form.scientificName" class="field-secondary" placeholder="如 Didelphis virginiana" />
-                  <div class="field-pair"><label><span>数量</span><input v-model.number="form.count" type="number" min="1" step="1" /></label><label><span>个体标记</span><input v-model="form.individualId" placeholder="如 豹猫 #01" /></label></div>
+                  <div class="field-pair species-core-fields"><label><span>学名 <i>可选</i></span><input id="scientific-name" v-model="form.scientificName" class="field-secondary" placeholder="如 Didelphis virginiana" /></label><label><span>数量</span><input v-model.number="form.count" type="number" min="1" step="1" /></label></div>
                 </div>
-                <ManualObservations :record="currentRecord" :project="currentProject" :persist-project="persistProject" :save="saveManualObservation" @project-updated="updateProjectFromTaxonomy" />
-                <div class="form-section"><label class="field-label">相机与时间 <span>可手动修正</span></label><div class="metadata-edit"><input v-model="form.cameraId" aria-label="相机编号" placeholder="相机编号" /><input v-model="form.captureTime" aria-label="拍摄时间" type="datetime-local" step="1" /></div></div>
-                <div class="form-section"><label class="field-label" for="site-select">调查位点 <span>可选</span></label><select id="site-select" v-model="form.siteId"><option value="">选择一个位点</option><option v-for="site in currentProject.sites" :key="site.siteId" :value="site.siteId">{{ site.siteName }} · {{ site.siteId }}</option></select><small v-if="!currentProject.sites.length" class="field-hint">可在项目概览导入位点 CSV 清单。</small></div>
-                <div class="form-section"><label class="field-label" for="notes">行为 / 调查备注 <span>可选</span></label><textarea id="notes" v-model="form.notes" rows="3" placeholder="记录行为、环境或其他观察…"></textarea></div>
-                <div class="form-section"><label class="field-label" for="annotator">标注人 <span>可选</span></label><input id="annotator" v-model="form.annotatedBy" placeholder="姓名或团队" /></div>
                 <div class="detection-box">
                   <div class="detection-head"><span class="detection-icon">✳</span><div><b>{{ form.category === 'animal' ? 'SpeciesNet 检测与物种分类' : '目标检测' }}</b><small v-if="currentRecord.detections.length > 1">当前目标 {{ selectedDetectionIndex === null ? '—' : selectedDetectionIndex + 1 }} / {{ currentRecord.detections.length }}</small><small v-else-if="!currentRecord.detections.length">{{ currentRecord.status === 'detected' ? '未发现目标' : '尚未运行检测' }}</small></div><button title="对当前影像运行检测" :disabled="busy || !hasImageSource(currentRecord) || detectorLoading" @click="runDetection()">↻</button></div>
                   <div v-if="form.category === 'animal' && (speciesPredictions.length || speciesCandidatePredictions.length)" class="species-predictions">
@@ -869,18 +868,41 @@ const navItems: { key: WorkspaceView; label: string; symbol: string }[] = [
                       <div><b :title="bilingualSpeciesName(detection.speciesPrediction)">{{ bilingualSpeciesName(detection.speciesPrediction) }}</b><small>综合 · {{ detection.speciesPrediction?.taxonRank || '分类候选' }} · {{ confidencePercent(detection.speciesPrediction?.confidence || 0) }}</small></div>
                       <button @click="applySpeciesSuggestion(detection)">填入标注</button>
                     </div>
-                    <div v-if="speciesCandidatePredictions.length" class="species-candidate-group">
+                    <details v-if="speciesCandidatePredictions.length" class="species-candidate-group">
+                      <summary>其他物种候选 · {{ speciesCandidatePredictions.length }} 条</summary>
                       <small class="field-hint">分类器原始物种候选；未经过层级合并，分数不可与综合置信度直接比较。</small>
                       <div v-for="(item, index) in speciesCandidatePredictions" :key="index" class="species-prediction-row">
                         <div><b :title="bilingualSpeciesName(item.candidate)">{{ bilingualSpeciesName(item.candidate) }}</b><small>{{ item.candidate.taxonRank || '物种候选' }} · 原始分 {{ confidencePercent(item.candidate.confidence) }}</small></div>
                         <button @click="applySpeciesSuggestion(item.detection, item.candidate)">填入标注</button>
                       </div>
-                    </div>
+                    </details>
                     <small class="field-hint">阈值以上的综合分类会自动填入未保存草稿；仍需人工核验并点击保存，才会成为已审核标注。</small>
                   </div>
-                  <label v-if="form.category === 'animal'" class="threshold-control"><span>SpeciesNet 综合置信度阈值</span><b>{{ confidencePercent(speciesConfidenceThreshold) }}</b><input v-model.number="speciesConfidenceThreshold" aria-label="SpeciesNet 置信度阈值" type="range" min="0" max="1" step="0.05" /></label>
-                  <div class="detector-config"><input v-model="detectorUrl" aria-label="推理服务地址" /><button @click="checkDetector">测试连接</button></div>
+                  <details class="detector-settings">
+                    <summary>检测设置</summary>
+                    <label v-if="form.category === 'animal'" class="threshold-control"><span>SpeciesNet 综合置信度阈值</span><b>{{ confidencePercent(speciesConfidenceThreshold) }}</b><input v-model.number="speciesConfidenceThreshold" aria-label="SpeciesNet 置信度阈值" type="range" min="0" max="1" step="0.05" /></label>
+                    <div class="detector-config"><input v-model="detectorUrl" aria-label="推理服务地址" /><button @click="checkDetector">测试连接</button></div>
+                  </details>
                 </div>
+                <ManualObservations :record="currentRecord" :project="currentProject" :persist-project="persistProject" :save="saveManualObservation" @project-updated="updateProjectFromTaxonomy" />
+                <details class="form-section review-fold review-metadata">
+                  <summary class="review-fold-summary"><b>相机、时间与位点</b><small>{{ form.cameraId || '相机待填写' }} · {{ form.captureTime ? formatTime(form.captureTime) : '时间待填写' }} · {{ currentProject.sites.find(site => site.siteId === form.siteId)?.siteName || form.siteId || '位点未选' }}</small></summary>
+                  <div class="review-fold-body">
+                    <label class="field-label">相机与时间 <span>可手动修正</span></label><div class="metadata-edit"><input v-model="form.cameraId" aria-label="相机编号" placeholder="相机编号" /><input v-model="form.captureTime" aria-label="拍摄时间" type="datetime-local" step="1" /></div>
+                    <label class="field-label" for="site-select">调查位点 <span>可选</span></label><select id="site-select" v-model="form.siteId"><option value="">选择一个位点</option><option v-for="site in currentProject.sites" :key="site.siteId" :value="site.siteId">{{ site.siteName }} · {{ site.siteId }}</option></select><small v-if="!currentProject.sites.length" class="field-hint">可在项目概览导入位点 CSV 清单。</small>
+                  </div>
+                </details>
+                <details class="form-section review-fold review-extra">
+                  <summary class="review-fold-summary"><b>更多标注信息</b><small>{{ extraAnnotationSummary }}</small></summary>
+                  <div class="review-fold-body">
+                    <template v-if="form.category === 'animal'">
+                      <label class="field-label" for="english-name">英文俗名 <span>可选</span></label><input id="english-name" v-model="form.englishName" placeholder="如 Virginia opossum" />
+                      <label class="field-label" for="individual-id">个体标记 <span>可选</span></label><input id="individual-id" v-model="form.individualId" placeholder="如 豹猫 #01" />
+                    </template>
+                    <label class="field-label" for="notes">行为 / 调查备注 <span>可选</span></label><textarea id="notes" v-model="form.notes" rows="3" placeholder="记录行为、环境或其他观察…"></textarea>
+                    <label class="field-label" for="annotator">标注人 <span>可选</span></label><input id="annotator" v-model="form.annotatedBy" placeholder="姓名或团队" />
+                  </div>
+                </details>
               </div>
               <div class="annotation-actions"><button class="button button-primary action-save" :disabled="busy" @click="saveAnnotation(true)">保存并下一张 <kbd>Space</kbd></button><button class="button button-outline action-save-later" :disabled="busy" @click="saveAnnotation()">保存 <kbd>S</kbd></button></div>
             </aside>

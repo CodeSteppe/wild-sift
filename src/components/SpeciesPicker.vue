@@ -23,6 +23,9 @@ const newChinese = ref('')
 const newScientific = ref('')
 const saving = ref(false)
 const message = ref('')
+const saveError = ref('')
+const dialog = ref<HTMLDialogElement | null>(null)
+const searchInput = ref<HTMLInputElement | null>(null)
 const customPaths = computed(() => props.project.customTaxonomyPaths ?? [])
 const allPaths = computed(() => [
   ...taxonomy.map((item) => item.ranks),
@@ -58,10 +61,39 @@ watch(() => props.project.id, () => {
   message.value = ''
 })
 
+function openPicker(): void {
+  if (!dialog.value || dialog.value.open) return
+  dialog.value.showModal()
+  searchInput.value?.focus()
+}
+
+function closePicker(): void {
+  if (!saving.value) dialog.value?.close()
+}
+
+function closeOnBackdrop(event: MouseEvent): void {
+  const bounds = dialog.value?.getBoundingClientRect()
+  if (bounds && (event.clientX < bounds.left || event.clientX > bounds.right
+    || event.clientY < bounds.top || event.clientY > bounds.bottom)) closePicker()
+}
+
+function selectSpecies(item: { taxonName: string; scientificName: string; englishName: string }): void {
+  emit('select', {
+    taxonName: item.taxonName,
+    scientificName: item.scientificName,
+    englishName: item.englishName,
+  })
+  closePicker()
+}
+
 async function saveProject(updated: Project): Promise<boolean> {
   saving.value = true
+  saveError.value = ''
   try {
-    if (!await props.persist(updated)) return false
+    if (!await props.persist(updated)) {
+      saveError.value = '项目保存失败，请关闭弹窗查看详细错误后重试。'
+      return false
+    }
     emit('updated', updated)
     return true
   } finally {
@@ -134,33 +166,40 @@ async function removeRank(): Promise<void> {
 </script>
 
 <template>
-  <details class="species-picker">
-    <summary>从分类名录选择 / 自建</summary>
-    <small class="field-hint">内置分类来自 SpeciesNet，覆盖有限；分类名称以学名为准。可按层级筛选或搜索。</small>
-    <label v-for="(label, index) in labels" :key="label" class="taxonomy-field">
-      <span>{{ label }}</span>
-      <select :value="ranks[index]" :disabled="index > 0 && !ranks[index - 1]" @change="changeRank(index, $event)">
-        <option value="">全部{{ label }}</option>
-        <option v-for="value in options(index)" :key="value" :value="value">{{ index === 0 && classNames[value] ? `${classNames[value]} (${value})` : value }}</option>
-      </select>
-    </label>
-    <input v-model="query" aria-label="搜索名录物种" placeholder="搜索中文名、学名或英文名" />
-    <small class="field-hint">匹配 {{ matchingSpecies.length }} 条，最多显示前 100 条；可继续缩小范围。</small>
-    <div class="taxonomy-results">
-      <div v-for="item in matchingSpecies.slice(0, 100)" :key="item.custom ? item.id : item.scientificName" class="taxonomy-result">
-        <button type="button" @click="emit('select', item)">{{ item.taxonName || item.scientificName }} · {{ item.scientificName }}{{ item.custom ? '（自建）' : '' }}</button>
-        <button v-if="item.custom" type="button" :disabled="saving" :aria-label="`删除 ${item.taxonName || item.scientificName}`" @click="removeSpecies(item)">删除</button>
+  <button type="button" class="button button-outline button-small species-picker-trigger" @click="openPicker">从分类名录选择 / 自建</button>
+  <Teleport to="body">
+    <dialog ref="dialog" class="species-dialog species-picker" aria-label="物种分类名录" @cancel.prevent="closePicker" @click.self="closeOnBackdrop" @keydown.stop>
+      <div class="modal-heading">
+        <div><h2 tabindex="-1">物种分类名录</h2><p>选择物种，或管理当前项目的分类与物种。</p></div>
+        <button type="button" class="modal-close" aria-label="关闭物种分类名录" :disabled="saving" @click="closePicker">×</button>
       </div>
-    </div>
-    <details>
-      <summary>管理项目分类与物种</summary>
-      <small class="field-hint">当前路径：{{ ranks.filter(Boolean).join(' / ') || '根目录' }}。自建内容随项目备份。</small>
-      <div v-if="selectedDepth < 4" class="taxonomy-action"><input v-model="newRank" :placeholder="`新建${labels[selectedDepth]}名称`" /><button type="button" :disabled="saving" @click="addRank">添加分类</button></div>
-      <button v-if="selectedDepth && customPaths.some(path => path.every((rank, index) => rank === ranks[index]))" type="button" :disabled="saving" @click="removeRank">删除当前空分类</button>
-      <input v-model="newChinese" placeholder="自建物种中文名" aria-label="自建物种中文名" />
-      <input v-model="newScientific" placeholder="自建物种学名" aria-label="自建物种学名" />
-      <button type="button" :disabled="saving" @click="addSpecies">添加到当前分类</button>
-      <small v-if="message" role="status" class="field-hint">{{ message }}</small>
-    </details>
-  </details>
+      <small class="field-hint">内置分类来自 SpeciesNet，覆盖有限；分类名称以学名为准。可按层级筛选或搜索。</small>
+      <label v-for="(label, index) in labels" :key="label" class="taxonomy-field">
+        <span>{{ label }}</span>
+        <select :value="ranks[index]" :disabled="index > 0 && !ranks[index - 1]" @change="changeRank(index, $event)">
+          <option value="">全部{{ label }}</option>
+          <option v-for="value in options(index)" :key="value" :value="value">{{ index === 0 && classNames[value] ? `${classNames[value]} (${value})` : value }}</option>
+        </select>
+      </label>
+      <input ref="searchInput" v-model="query" aria-label="搜索名录物种" placeholder="搜索中文名、学名或英文名" />
+      <p v-if="saveError" role="alert" class="species-picker-error">{{ saveError }}</p>
+      <small class="field-hint">匹配 {{ matchingSpecies.length }} 条，最多显示前 100 条；可继续缩小范围。</small>
+      <div class="taxonomy-results">
+        <div v-for="item in matchingSpecies.slice(0, 100)" :key="item.custom ? item.id : item.scientificName" class="taxonomy-result">
+          <button type="button" :disabled="saving" @click="selectSpecies(item)">{{ item.taxonName || item.scientificName }} · {{ item.scientificName }}{{ item.custom ? '（自建）' : '' }}</button>
+          <button v-if="item.custom" type="button" :disabled="saving" :aria-label="`删除 ${item.taxonName || item.scientificName}`" @click="removeSpecies(item)">删除</button>
+        </div>
+      </div>
+      <details>
+        <summary>管理项目分类与物种</summary>
+        <small class="field-hint">当前路径：{{ ranks.filter(Boolean).join(' / ') || '根目录' }}。自建内容随项目备份。</small>
+        <div v-if="selectedDepth < 4" class="taxonomy-action"><input v-model="newRank" :placeholder="`新建${labels[selectedDepth]}名称`" /><button type="button" :disabled="saving" @click="addRank">添加分类</button></div>
+        <button v-if="selectedDepth && customPaths.some(path => path.every((rank, index) => rank === ranks[index]))" type="button" :disabled="saving" @click="removeRank">删除当前空分类</button>
+        <input v-model="newChinese" placeholder="自建物种中文名" aria-label="自建物种中文名" />
+        <input v-model="newScientific" placeholder="自建物种学名" aria-label="自建物种学名" />
+        <button type="button" :disabled="saving" @click="addSpecies">添加到当前分类</button>
+        <small v-if="message" role="status" class="field-hint">{{ message }}</small>
+      </details>
+    </dialog>
+  </Teleport>
 </template>

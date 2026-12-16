@@ -166,11 +166,13 @@ A recommended review sequence:
 4. Correct the camera ID and capture time, and select the survey site.
 5. Select **“保存” (Save)** or **“保存并下一张” (Save and next)** to submit the manual review.
 
+The panel initially shows the classification, Chinese and scientific names, count, and model suggestions. Expand **“相机、时间与位点”** for camera, time, and site, or **“更多标注信息”** for the English name, individual ID, notes, and annotator. The collapsed summaries indicate entered information; expanding or collapsing does not save or discard drafts. The model threshold and service address are under **“检测设置”**, and additional model candidates can be expanded separately.
+
 If an image has multiple detection boxes, select each target in the **“检测目标” (Detection targets)** list and annotate it separately. Use **“当前目标误检” (Current target is a false positive)** for an individual incorrect box; this does not affect real targets in the same image. Use **“整张影像假触发” (Whole image is a false trigger)** only when there are no real targets anywhere in the image. Drafts are preserved when switching targets. Saving can submit completed annotations while unfinished targets remain pending review.
 
-For missed animals or images without detection boxes, first complete and save the image review, then add, edit, or delete entries under **“补充物种” (Additional species)**. Save each entry separately. These observations have no bounding box or model confidence. Unsaved additional-species drafts are discarded when changing images; marking the whole image blank or clearing annotations removes the saved entries. Backups and exports include them once the image review is complete.
+For missed animals or images without detection boxes, first complete and save the image review, then expand **“补充物种” (Additional species)** to add, edit, or delete entries. Save each entry separately. These observations have no bounding box or model confidence. Unsaved additional-species drafts are discarded when changing images; marking the whole image blank or clearing annotations removes the saved entries. Backups and exports include them once the image review is complete.
 
-Use **“从分类名录选择 / 自建” (Choose from taxonomy / customize)** to browse by class, order, family, and genus or search names. The built-in hierarchy is limited to the SpeciesNet model's taxa and uses scientific names for ranks; verify identifications independently. You can add project-specific categories and species or delete custom entries without changing existing annotations. Custom entries are included in project backups.
+Use **“从分类名录选择 / 自建” (Choose from taxonomy / customize)** to open a dialog and browse by class, order, family, and genus or search names. Selecting a species fills the annotation and closes the dialog. The built-in hierarchy is limited to the SpeciesNet model's taxa and uses scientific names for ranks; verify identifications independently. You can add project-specific categories and species or delete custom entries without changing existing annotations. Custom entries are included in project backups.
 
 Camera, time, and site metadata are shared by all targets in an image. Select **“返回照片墙” (Back to image wall)** to return to the list.
 
@@ -192,7 +194,7 @@ The desktop app stores the local path to each selected original image; it does n
 
 ## 5. SpeciesNet detection
 
-The desktop app starts the local inference service automatically, so you normally do not need to change the service URL. The inference panel in single-image review provides a connection test and a button to detect the current image. Test the connection before running detection.
+The desktop app starts the local inference service automatically, so you normally do not need to change the service URL. The inference panel in single-image review has a button to detect the current image; expand **“检测设置” (Detection settings)** to test the connection or change the threshold and service URL.
 
 Batch detection is available in two places:
 
